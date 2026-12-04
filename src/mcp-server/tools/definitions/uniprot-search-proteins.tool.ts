@@ -11,15 +11,25 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
+import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { activeServerConfig } from '@/config/server-config.js';
 import { clampPageSize, countInput, PAGE_SIZE_CAP } from '@/mcp-server/tools/input-limits.js';
-import { lengthLabel, moleculeLabel } from '@/mcp-server/tools/protein-format.js';
+import {
+  inactiveDescription,
+  lengthLabel,
+  moleculeLabel,
+  quoteNotice,
+} from '@/mcp-server/tools/protein-format.js';
+import {
+  renderUniProtReleases,
+  UniProtReleasesSchema,
+} from '@/mcp-server/tools/release-enrichment.js';
 import { queryCursor } from '@/services/uniprot/query-cursor.js';
 import { ignoredFieldsNotice, searchFieldRequest } from '@/services/uniprot/return-fields.js';
+import { taxonStatusAdvice } from '@/services/uniprot/taxon-status.js';
 import type { SearchPage } from '@/services/uniprot/types.js';
 import {
   ACCESSION_TOKEN_REGEX,
-  describeInactiveInFull,
   groupClause,
   MAX_OR_CONDITIONS,
   orConditionCount,
@@ -29,6 +39,8 @@ import { getUniProtService, isCursorRejection } from '@/services/uniprot/uniprot
 
 const LUCENE_PUNCTUATION = /[+\-!(){}[\]^"~*?:\\/&|]/g;
 const LUCENE_BOOLEAN_WORD = /(?<![\p{L}\p{N}_])(?:AND|OR|NOT)(?![\p{L}\p{N}_])/gu;
+/** An organism_id: clause in a structured query; UniProt reads field names in any case. */
+const EXACT_NODE_CLAUSE = /\borganism_id:/i;
 
 const ProteinHitSchema = z
   .object({
@@ -229,7 +241,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
       .string()
       .optional()
       .describe(
-        'Guidance: the requested and applied size when size was above the 500-row page maximum; when fields named fields hits do not carry, those fields, where to get them, and the fields hits carry; and, when nothing matched, how to broaden — distinguishing plain text from a structured query.',
+        'Guidance: the requested and applied size when size was above the 500-row page maximum; when fields named fields hits do not carry, those fields, where to get them, and the fields hits carry; and, when nothing matched, how to broaden — distinguishing plain text from a structured query — except that an organism_id taxon UniProt taxonomy merged (naming the organism_id to retry with), deleted, or has no record of is named instead, and one whose status could not be checked is said to be unchecked; when a structured query with an organism_id: clause matched nothing, also that organism_id: matches the exact taxon node only while taxonomy_id: includes strains and subspecies.',
       ),
     ignoredFields: z
       .array(z.string().describe('A requested field name, lowercased, that hits do not carry.'))
@@ -237,10 +249,13 @@ export const searchProteins = tool('uniprot_search_proteins', {
       .describe(
         'Names in fields that hits do not carry, in request order — left out of the UniProt request, so the search answered without them. Absent when every name was returned.',
       ),
+    uniprotReleases: UniProtReleasesSchema,
   },
   enrichmentTrailer: {
     // Ignored names are field-shaped (return-fields FIELD_NAME), so they render without escaping.
     ignoredFields: { render: (names: string[]) => `**Ignored fields:** ${names.join(', ')}` },
+    notice: { render: quoteNotice },
+    uniprotReleases: { render: renderUniProtReleases },
   },
   errors: [
     {
@@ -364,9 +379,24 @@ export const searchProteins = tool('uniprot_search_proteins', {
         tier === 'reviewed'
           ? 'Broaden the terms or set reviewed: false to search both Swiss-Prot and unreviewed TrEMBL.'
           : 'Broaden the terms.';
+      let advice = `${guidance}${luceneQuery ? ' Check field syntax in query.' : ''}`;
+      // Only an empty organism_id search pays for the taxon lookup: UniProtKB files no entry
+      // under a merged, deleted, or unknown taxon, which no broadening fixes.
+      const taxon = input.organism_id
+        ? taxonStatusAdvice(
+            await getUniProtService().taxonStatus(input.organism_id, ctx),
+            'organism_id',
+          )
+        : undefined;
+      if (taxon) advice = taxon.replacesAdvice ? taxon.sentence : `${advice} ${taxon.sentence}`;
       notices.push(
-        `No proteins matched the ${luceneQuery ? 'query' : 'plain-text search'}. ${guidance}${luceneQuery ? ' Check field syntax in query.' : ''}`,
+        `No proteins matched the ${luceneQuery ? 'query' : 'plain-text search'}. ${advice}`,
       );
+      if (EXACT_NODE_CLAUSE.test(luceneQuery)) {
+        notices.push(
+          'organism_id: in query matches the exact taxon node only; taxonomy_id: includes strains and subspecies.',
+        );
+      }
     }
     if (notices.length) ctx.enrich.notice(notices.join(' '));
 
@@ -384,41 +414,44 @@ export const searchProteins = tool('uniprot_search_proteins', {
     };
   },
 
+  // UniProt text is escaped per value, so content[] reads back as structuredContent does;
+  // accessions, taxon IDs, and facet names are identifiers and stay as written.
   format: (result) => {
+    const esc = escapeMarkdownInline;
     const lines: string[] = [];
     for (const hit of result.results) {
-      lines.push(`## ${hit.proteinName ?? hit.entryName} (${hit.accession})`);
-      lines.push(`**Entry:** ${hit.entryName}`);
+      lines.push(`## ${esc(hit.proteinName ?? hit.entryName)} (${hit.accession})`);
+      lines.push(`**Entry:** ${esc(hit.entryName)}`);
       const meta = [
         hit.reviewed ? 'Reviewed (Swiss-Prot)' : 'Unreviewed (TrEMBL)',
         `Score ${hit.annotationScore}/5`,
         lengthLabel(hit.length, hit.sequenceFlags),
-        hit.proteinExistence,
+        esc(hit.proteinExistence),
       ].join(' · ');
       lines.push(meta);
       lines.push(
-        `**Organism:** ${hit.organism.scientificName}${hit.organism.commonName ? ` (${hit.organism.commonName})` : ''} [taxon ${hit.organism.taxonId}]`,
+        `**Organism:** ${esc(hit.organism.scientificName)}${hit.organism.commonName ? ` (${esc(hit.organism.commonName)})` : ''} [taxon ${hit.organism.taxonId}]`,
       );
-      if (hit.geneNames.length) lines.push(`**Genes:** ${hit.geneNames.join(', ')}`);
+      if (hit.geneNames.length) lines.push(`**Genes:** ${esc(hit.geneNames.join(', '))}`);
       // A molecule comes only with a snippet; it leads the text, as on uniprot_get_entry function rows.
       if (hit.functionSnippet)
         lines.push(
-          `**Function:** ${moleculeLabel(hit.functionSnippetMolecule)}${hit.functionSnippet}`,
+          `**Function:** ${moleculeLabel(hit.functionSnippetMolecule)}${esc(hit.functionSnippet)}`,
         );
       lines.push('');
     }
     if (result.inactive?.length) {
       lines.push('### Inactive accessions');
       for (const entry of result.inactive) {
-        lines.push(`- **${entry.accession}** — ${describeInactiveInFull(entry)}`);
+        lines.push(`- **${entry.accession}** — ${inactiveDescription(entry)}`);
       }
       lines.push('');
     }
     if (result.facets?.length) {
       lines.push('### Facets');
       for (const facet of result.facets) {
-        lines.push(`**${facet.label}** (${facet.name})`);
-        for (const v of facet.values) lines.push(`- ${v.label} (${v.value}): ${v.count}`);
+        lines.push(`**${esc(facet.label)}** (${facet.name})`);
+        for (const v of facet.values) lines.push(`- ${esc(v.label)} (${esc(v.value)}): ${v.count}`);
       }
     }
     return [{ type: 'text', text: lines.join('\n').trim() || 'No matching proteins.' }];

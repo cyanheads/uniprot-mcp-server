@@ -20,6 +20,8 @@ const ENTRY_IDENTITY =
   'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence';
 const SEARCH_IDENTITY =
   'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence';
+/** The five audit fields (#57), in the order every entry request carries them, after the identity. */
+const ENTRY_AUDIT = 'version,sequence_version,date_modified,date_sequence_modified,date_created';
 
 /** The names between "Supported fields: " and the xref_ clause of an entry notice. */
 function supportedList(notice: string): string[] {
@@ -107,6 +109,7 @@ describe('default projections', () => {
   it('pins the entry default projection exactly, so a field added or dropped is a deliberate change', () => {
     expect(defaults).toEqual([
       ...ENTRY_IDENTITY.split(','),
+      ...ENTRY_AUDIT.split(','),
       'cc_function',
       'cc_catalytic_activity',
       'cc_cofactor',
@@ -176,12 +179,14 @@ describe('default projections', () => {
   });
 
   it('puts the identity columns in front of a caller projection, deduplicated', () => {
-    expect(entryFieldsParam('ft_disulfid,accession')).toBe(`${ENTRY_IDENTITY},ft_disulfid`);
+    expect(entryFieldsParam('ft_disulfid,accession')).toBe(
+      `${ENTRY_IDENTITY},${ENTRY_AUDIT},ft_disulfid`,
+    );
     expect(searchFieldsParam('cc_function')).toBe(`${SEARCH_IDENTITY},cc_function`);
   });
 
   it('sends the identity columns alone for an empty projection, the default only for none', () => {
-    expect(entryFieldsParam('')).toBe(ENTRY_IDENTITY);
+    expect(entryFieldsParam('')).toBe(`${ENTRY_IDENTITY},${ENTRY_AUDIT}`);
     expect(searchFieldsParam('')).toBe(SEARCH_IDENTITY);
   });
 });
@@ -327,9 +332,9 @@ describe('ignoredFieldsNotice', () => {
     expect(notice).not.toContain('uniprot_get_entry returns');
     expect(notice.endsWith(', and any `xref_<database>` field, e.g. xref_interpro.')).toBe(true);
     const supported = supportedList(notice);
-    // 77 return fields (15 identity, 7 structured comments, 5 biophysicochemical, 18 free-text,
-    // 26 features, 6 GO/keyword) + 2 aliases.
-    expect(supported).toHaveLength(79);
+    // 82 return fields (15 identity, 5 audit, 7 structured comments, 5 biophysicochemical,
+    // 18 free-text, 26 features, 6 GO/keyword) + 2 aliases.
+    expect(supported).toHaveLength(84);
     for (const field of [
       'accession',
       'ec',
@@ -449,4 +454,64 @@ describe('field splitting cost', () => {
     },
     0,
   );
+});
+
+describe('entry audit fields (#57)', () => {
+  const auditNames = ENTRY_AUDIT.split(',');
+
+  it('carries the audit fields after the identity columns in the default entry projection', () => {
+    const defaults = entryFieldsParam(undefined).split(',');
+    expect(defaults.slice(10, 15)).toEqual(auditNames);
+    expect(defaults.filter((f) => auditNames.includes(f))).toEqual(auditNames);
+  });
+
+  it('carries them on a caller projection, behind the identity columns', () => {
+    expect(entryFieldsParam('accession,cc_function')).toBe(
+      `${ENTRY_IDENTITY},${ENTRY_AUDIT},cc_function`,
+    );
+  });
+
+  it('carries them when sections adds an on-request field to the default', () => {
+    const request = entryFieldRequest(undefined, ['mutagenesis']).fields ?? '';
+    expect(request.split(',').slice(10, 15)).toEqual(auditNames);
+    expect(request.endsWith(',ft_mutagen')).toBe(true);
+  });
+
+  it('accepts the five names in fields, lowercased, and sends each once', () => {
+    expect(
+      entryFieldRequest(
+        'VERSION,Sequence_Version,date_modified,date_sequence_modified,date_created',
+      ),
+    ).toEqual({
+      fields: ENTRY_AUDIT,
+      ignored: [],
+    });
+    expect(entryFieldRequest('version,date_modified')).toEqual({
+      fields: 'version,date_modified',
+      ignored: [],
+    });
+    expect(entryFieldsParam('version,date_modified')).toBe(`${ENTRY_IDENTITY},${ENTRY_AUDIT}`);
+  });
+
+  it('lists the five names among the entry notice’s supported fields', () => {
+    const supported = supportedList(ignoredFieldsNotice(['sequence'], 'entry'));
+    for (const name of auditNames) expect(supported).toContain(name);
+  });
+
+  it('keeps every search request free of the audit fields', () => {
+    for (const fields of [undefined, '', 'cc_function', 'accession,gene_names']) {
+      const sent = searchFieldsParam(fields).split(',');
+      for (const name of auditNames) expect(sent).not.toContain(name);
+    }
+    expect(searchFieldRequest(`accession,${ENTRY_AUDIT}`)).toEqual({
+      fields: 'accession',
+      ignored: auditNames,
+    });
+  });
+
+  it('routes the audit names a search ignores to uniprot_get_entry', () => {
+    expect(ignoredFieldsNotice(['version', 'date_created'], 'search')).toContain(
+      'uniprot_get_entry returns version, date_created: pass these results\' accessions with fields:"version,date_created".',
+    );
+  });
 });

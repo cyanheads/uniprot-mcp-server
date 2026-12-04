@@ -17,9 +17,13 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
-import { markdown, selectSections } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline, markdown, selectSections } from '@cyanheads/mcp-ts-core/utils';
 import { clamping, countInput, recordDeferral } from '@/mcp-server/tools/input-limits.js';
 import { lengthLabel, moleculeLabel } from '@/mcp-server/tools/protein-format.js';
+import {
+  renderUniProtReleases,
+  UniProtReleasesSchema,
+} from '@/mcp-server/tools/release-enrichment.js';
 import {
   coverResidue,
   POSITION_SECTIONS,
@@ -28,8 +32,7 @@ import {
 import { entryFieldRequest, ignoredFieldsNotice } from '@/services/uniprot/return-fields.js';
 import type { Entry, InactiveEntry } from '@/services/uniprot/types.js';
 import {
-  ACCESSION_MESSAGE,
-  ACCESSION_REGEX,
+  AccessionSchema,
   describeInactive,
   ENTRY_IDENTITY_KEYS,
 } from '@/services/uniprot/types.js';
@@ -39,9 +42,15 @@ const EvidencedTextSchema = z
   .object({
     value: z.string().describe('The annotated text.'),
     evidence: z
-      .array(z.string().describe('A PubMed/source evidence reference, e.g. "PubMed:11025664".'))
+      .array(
+        z
+          .string()
+          .describe(
+            'One evidence in UniProt\'s flat-file form <evidenceCode>|<source>:<id>, e.g. "ECO:0000269|PubMed:11025664"; the bare code when UniProt names no source. Common codes: ECO:0000269 experimental, ECO:0000250 by similarity, ECO:0000255 sequence analysis, ECO:0000305 curator inference, ECO:0000256 automatic annotation.',
+          ),
+      )
       .optional()
-      .describe('Source evidence codes. Omitted when none are attached.'),
+      .describe('The evidence UniProt attaches, in its order. Omitted when none are attached.'),
   })
   .describe('An annotation with its source evidence preserved.');
 
@@ -97,6 +106,7 @@ const FeatureSchema = z
       .string()
       .optional()
       .describe('Stable feature identifier, e.g. "VAR_066493". Omitted when none.'),
+    evidence: EvidencedTextSchema.shape.evidence,
   })
   .describe('A sequence feature.');
 
@@ -149,6 +159,7 @@ const VariantSchema = z.object({
     .string()
     .optional()
     .describe('Variant identifier, e.g. "VAR_066493". Omitted when none.'),
+  evidence: EvidencedTextSchema.shape.evidence,
 });
 
 const CommentSchema = z
@@ -159,10 +170,7 @@ const CommentSchema = z
         'UniProt comment type, e.g. "PTM", "PATHWAY", "SUBUNIT"; "SUBCELLULAR LOCATION", "COFACTOR", or "ALTERNATIVE PRODUCTS" for the note of that comment; or "DISEASE" for a disease note that names no disease.',
       ),
     value: z.string().describe('The comment text.'),
-    evidence: z
-      .array(z.string().describe('A PubMed/source evidence reference, e.g. "PubMed:11057674".'))
-      .optional()
-      .describe('Source evidence codes. Omitted when none are attached.'),
+    evidence: EvidencedTextSchema.shape.evidence,
     molecule: MoleculeSchema,
   })
   .describe('A free-text annotation.');
@@ -316,6 +324,35 @@ const EntrySchema = z
     reviewed: z.boolean().describe('True for reviewed Swiss-Prot, false for unreviewed TrEMBL.'),
     annotationScore: z.number().describe('Annotation confidence on a 1–5 scale.'),
     proteinExistence: z.string().describe('Protein-existence evidence level.'),
+    entryAudit: z
+      .object({
+        entryVersion: z
+          .number()
+          .optional()
+          .describe('Entry version, raised by each release that changes the entry.'),
+        sequenceVersion: z
+          .number()
+          .optional()
+          .describe(
+            'Version of the canonical sequence that length and every feature position refer to.',
+          ),
+        lastAnnotationUpdateDate: z
+          .string()
+          .optional()
+          .describe('Last update of the entry, YYYY-MM-DD.'),
+        lastSequenceUpdateDate: z
+          .string()
+          .optional()
+          .describe('Last change to the canonical sequence, YYYY-MM-DD.'),
+        firstPublicDate: z
+          .string()
+          .optional()
+          .describe('First public release of the entry, YYYY-MM-DD.'),
+      })
+      .optional()
+      .describe(
+        'Entry and sequence versions with their dates, returned whatever fields names. A key UniProt omits is omitted.',
+      ),
     ecNumbers: z
       .array(z.string().describe('An Enzyme Commission number, e.g. "3.4.21.4".'))
       .optional()
@@ -343,6 +380,25 @@ const EntrySchema = z
               .describe('Rhea reaction ID, e.g. "RHEA:10596". Omitted when none.'),
             evidence: EvidencedTextSchema.shape.evidence,
             molecule: MoleculeSchema,
+            physiologicalDirections: z
+              .array(
+                z
+                  .object({
+                    direction: z
+                      .string()
+                      .describe('UniProt\'s direction, e.g. "left-to-right" or "right-to-left".'),
+                    rheaId: z
+                      .string()
+                      .optional()
+                      .describe('Directional Rhea ID, e.g. "RHEA:22741". Omitted when none.'),
+                    evidence: EvidencedTextSchema.shape.evidence,
+                  })
+                  .describe('One direction the reaction runs in the cell.'),
+              )
+              .optional()
+              .describe(
+                "The reaction's physiological directions, in UniProt's order. Omitted when UniProt records none.",
+              ),
           })
           .describe('A catalyzed reaction.'),
       )
@@ -391,7 +447,7 @@ const EntrySchema = z
                 'Which side of the membrane the protein faces, e.g. "Cytoplasmic side". Omitted when not recorded.',
               ),
             evidence: EvidencedTextSchema.shape.evidence.describe(
-              'Source evidence codes for the location itself, not its topology or orientation. Omitted when none are attached.',
+              'The evidence UniProt attaches to the location itself, in its order, not its topology or orientation. Omitted when none are attached.',
             ),
             molecule: MoleculeSchema,
           })
@@ -425,6 +481,7 @@ const EntrySchema = z
               .describe(
                 'How the gene is involved, e.g. "The disease is caused by variants affecting the gene represented in this entry". Omitted when none.',
               ),
+            evidence: EvidencedTextSchema.shape.evidence,
           })
           .describe('A disease association.'),
       )
@@ -643,12 +700,9 @@ export const getEntry = tool('uniprot_get_entry', {
   input: z.object({
     accessions: z
       .array(
-        z
-          .string()
-          .regex(ACCESSION_REGEX, ACCESSION_MESSAGE)
-          .describe(
-            'A UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
-          ),
+        AccessionSchema.describe(
+          'A UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
+        ),
       )
       .min(1)
       .check((payload) => {
@@ -844,6 +898,7 @@ export const getEntry = tool('uniprot_get_entry', {
     residueCoverage: ResidueCoverageSchema.optional().describe(
       'How the residue input cut the record: for each position-bearing section the record carried (only the named ones, with sections), the rows covering the residue, the rows that could not be placed on the canonical sequence, and the rows before the filter. A section listed with covered 0 is left out of the record. Present only when residue was set, on full and outline results.',
     ),
+    uniprotReleases: UniProtReleasesSchema,
   },
   enrichmentTrailer: {
     nextOffset: { label: 'Next section_offset' },
@@ -867,6 +922,7 @@ export const getEntry = tool('uniprot_get_entry', {
             : 'no position-bearing section was filtered'
         }`,
     },
+    uniprotReleases: { render: renderUniProtReleases },
   },
   errors: [
     {
@@ -971,7 +1027,7 @@ export const getEntry = tool('uniprot_get_entry', {
       );
     }
 
-    // Repeats collapse to their first occurrence (ACCESSION_REGEX is uppercase-only, so the string is
+    // Repeats collapse to their first occurrence (AccessionSchema trims and uppercases, so the string is
     // canonical). The first FETCH_CAP distinct are fetched; the rest are handed back in order.
     const distinct = [...new Set(input.accessions)];
     const fetchAccessions = distinct.slice(0, FETCH_CAP);
@@ -1176,7 +1232,11 @@ export const getEntry = tool('uniprot_get_entry', {
   format: formatEntryResult,
 });
 
-/** Render every value returned by an entry call, including caller-selected section windows. */
+/**
+ * Render every value returned by an entry call, including caller-selected section windows. Each
+ * upstream string goes through `inlineText`, one value at a time, so it reads back as UniProt sent
+ * it; identifiers and counts are written as they are.
+ */
 function formatEntryResult(result: {
   kind: 'full' | 'outline';
   succeeded?: z.infer<typeof EntrySchema>[];
@@ -1213,20 +1273,26 @@ function formatEntryResult(result: {
   const inWindow = (section: string) =>
     result.window?.section === section ? ' in this window' : '';
   for (const e of result.succeeded ?? []) {
-    lines.push(`# ${e.proteinName ?? e.entryName} (${e.accession})`);
-    lines.push(`**Entry:** ${e.entryName}`);
+    const name = e.proteinName ?? e.entryName;
+    // A heading ends at a line break, so a multi-line name takes its own line under the accession.
+    if (/[\n\r]/.test(name)) lines.push(`# ${e.accession}`, `**Name:** ${inlineText(name)}`);
+    else lines.push(`# ${inlineText(name)} (${e.accession})`);
+    lines.push(`**Entry:** ${inlineText(e.entryName)}`);
     lines.push(
       [
         e.reviewed ? 'Reviewed (Swiss-Prot)' : 'Unreviewed (TrEMBL)',
         `Score ${e.annotationScore}/5`,
         lengthLabel(e.length, e.sequenceFlags),
-        e.proteinExistence,
+        inlineText(e.proteinExistence),
       ].join(' · '),
     );
+    const { scientificName, commonName, mnemonic, taxonId } = e.organism;
     lines.push(
-      `**Organism:** ${e.organism.scientificName}${e.organism.commonName ? ` (${e.organism.commonName})` : ''}${e.organism.mnemonic ? ` "${e.organism.mnemonic}"` : ''} [taxon ${e.organism.taxonId}]`,
+      `**Organism:** ${inlineText(scientificName)}${commonName ? ` (${inlineText(commonName)})` : ''}${mnemonic ? ` "${inlineText(mnemonic)}"` : ''} [taxon ${taxonId}]`,
     );
-    if (e.genes.length) lines.push(`**Genes:** ${e.genes.join(', ')}`);
+    if (e.genes.length) lines.push(`**Genes:** ${e.genes.map(inlineText).join(', ')}`);
+    const version = versionParts(e.entryAudit);
+    if (version.length) lines.push(`**Version:** ${version.join(' · ')}`);
     if (result.window) {
       const { section, offset } = result.window;
       const count = (e[section as keyof Entry] as unknown[] | undefined)?.length ?? 0;
@@ -1237,25 +1303,36 @@ function formatEntryResult(result: {
       );
     }
     if (e.alternativeNames?.length)
-      lines.push(`**Alternative names:** ${e.alternativeNames.join('; ')}`);
+      lines.push(`**Alternative names:** ${e.alternativeNames.map(inlineText).join('; ')}`);
     if (e.function?.length) {
       lines.push('**Function:**');
       for (const f of e.function)
-        lines.push(`- ${moleculeLabel(f.molecule)}${f.value}${evidenceMark(f.evidence)}`);
+        lines.push(
+          `- ${moleculeLabel(f.molecule)}${inlineText(f.value)}${evidenceMark(f.evidence)}`,
+        );
     }
-    if (e.ecNumbers?.length) lines.push(`**EC numbers:** ${e.ecNumbers.join(', ')}`);
+    if (e.ecNumbers?.length)
+      lines.push(`**EC numbers:** ${e.ecNumbers.map(inlineText).join(', ')}`);
     if (e.catalyticActivity?.length) {
       lines.push('**Catalytic activity:**');
-      for (const r of e.catalyticActivity)
+      for (const r of e.catalyticActivity) {
+        // One clause per physiological direction, each with the parts UniProt gives.
+        const directions = (r.physiologicalDirections ?? [])
+          .map(
+            (d) =>
+              `; physiological direction ${inlineText(d.direction)}${d.rheaId ? ` (${d.rheaId})` : ''}${evidenceMark(d.evidence)}`,
+          )
+          .join('');
         lines.push(
-          `- ${moleculeLabel(r.molecule)}${r.name}${r.rheaId ? ` (${r.rheaId})` : ''}${r.ecNumber ? ` [EC ${r.ecNumber}]` : ''}${evidenceMark(r.evidence)}`,
+          `- ${moleculeLabel(r.molecule)}${inlineText(r.name)}${r.rheaId ? ` (${r.rheaId})` : ''}${r.ecNumber ? ` [EC ${inlineText(r.ecNumber)}]` : ''}${evidenceMark(r.evidence)}${directions}`,
         );
+      }
     }
     if (e.cofactors?.length) {
       lines.push('**Cofactors:**');
       for (const c of e.cofactors)
         lines.push(
-          `- ${moleculeLabel(c.molecule)}${c.name}${c.chebiId ? ` (${c.chebiId})` : ''}${evidenceMark(c.evidence)}`,
+          `- ${moleculeLabel(c.molecule)}${inlineText(c.name)}${c.chebiId ? ` (${c.chebiId})` : ''}${evidenceMark(c.evidence)}`,
         );
     }
     if (e.biophysicochemical?.length) {
@@ -1266,20 +1343,22 @@ function formatEntryResult(result: {
       lines.push(`**Sites:** ${e.sites.length}${covering}${inWindow('sites')}`);
       for (const s of e.sites) {
         const ligand = s.ligand
-          ? ` — ${s.ligand.name}${s.ligand.chebiId ? ` (${s.ligand.chebiId})` : ''}${s.ligand.label ? ` label ${s.ligand.label}` : ''}${s.ligand.note ? `, ${s.ligand.note}` : ''}`
+          ? ` — ${inlineText(s.ligand.name)}${s.ligand.chebiId ? ` (${s.ligand.chebiId})` : ''}${s.ligand.label ? ` label ${inlineText(s.ligand.label)}` : ''}${s.ligand.note ? `, ${inlineText(s.ligand.note)}` : ''}`
           : '';
         const part = s.ligandPart
-          ? `; part ${s.ligandPart.name}${s.ligandPart.chebiId ? ` (${s.ligandPart.chebiId})` : ''}`
+          ? `; part ${inlineText(s.ligandPart.name)}${s.ligandPart.chebiId ? ` (${s.ligandPart.chebiId})` : ''}`
           : '';
-        lines.push(`${featureLine(s)}${ligand}${part}`);
+        lines.push(featureLine(s, '', `${ligand}${part}`));
       }
     }
     if (e.subcellularLocation?.length) {
       lines.push('**Subcellular location:**');
       for (const l of e.subcellularLocation) {
-        const membrane = [l.topology, l.orientation].filter(Boolean).join('; ');
+        const membrane = [l.topology, l.orientation]
+          .flatMap((part) => (part ? [inlineText(part)] : []))
+          .join('; ');
         lines.push(
-          `- ${moleculeLabel(l.molecule)}${l.location}${membrane ? ` (${membrane})` : ''}${evidenceMark(l.evidence)}`,
+          `- ${moleculeLabel(l.molecule)}${inlineText(l.location)}${membrane ? ` (${membrane})` : ''}${evidenceMark(l.evidence)}`,
         );
       }
     }
@@ -1291,7 +1370,7 @@ function formatEntryResult(result: {
       lines.push('**Disease:**');
       for (const d of e.disease)
         lines.push(
-          `- ${d.name}${d.acronym ? ` (${d.acronym})` : ''}${d.omimId ? ` [OMIM:${d.omimId}]` : ''}${d.diseaseId ? ` [${d.diseaseId}]` : ''}${d.description ? `: ${d.description}` : ''}${d.note ? ` — ${d.note}` : ''}`,
+          `- ${inlineText(d.name)}${d.acronym ? ` (${inlineText(d.acronym)})` : ''}${d.omimId ? ` [OMIM:${d.omimId}]` : ''}${d.diseaseId ? ` [${d.diseaseId}]` : ''}${d.description ? `: ${inlineText(d.description)}` : ''}${d.note ? ` — ${inlineText(d.note)}` : ''}${evidenceMark(d.evidence)}`,
         );
     }
     if (e.variants?.length) {
@@ -1320,10 +1399,13 @@ function formatEntryResult(result: {
       lines.push(
         `**Isoforms:** ${e.isoforms
           .map((i) => {
-            const names = [i.name, i.synonyms?.length ? `synonyms ${i.synonyms.join(', ')}` : '']
+            const names = [
+              i.name ? inlineText(i.name) : '',
+              i.synonyms?.length ? `synonyms ${i.synonyms.map(inlineText).join(', ')}` : '',
+            ]
               .filter(Boolean)
               .join('; ');
-            return `${i.isoformId}${names ? ` (${names})` : ''}${i.sequenceStatus ? ` [${i.sequenceStatus}]` : ''}`;
+            return `${i.isoformId}${names ? ` (${names})` : ''}${i.sequenceStatus ? ` [${inlineText(i.sequenceStatus)}]` : ''}`;
           })
           .join(', ')}`,
       );
@@ -1331,7 +1413,7 @@ function formatEntryResult(result: {
       lines.push('**Comments:**');
       for (const c of e.comments)
         lines.push(
-          `- ${c.type}${c.molecule ? ` (${c.molecule})` : ''}: ${c.value}${evidenceMark(c.evidence)}`,
+          `- ${inlineText(c.type)}${c.molecule ? ` (${inlineText(c.molecule)})` : ''}: ${inlineText(c.value)}${evidenceMark(c.evidence)}`,
         );
     }
     if (e.interactions?.length) {
@@ -1340,16 +1422,16 @@ function formatEntryResult(result: {
       );
       for (const i of e.interactions)
         lines.push(
-          `- ${i.partner}${i.partnerChain ? ` [${i.partnerChain}]` : ''}${i.gene ? ` (${i.gene})` : ''}: ${i.experiments} experiment(s)${i.organismDiffer ? '; partner from another organism' : ''}${i.isoform ? `; for this entry's isoform ${i.isoform}` : ''}${i.chain ? `; for this entry's chain ${i.chain}` : ''}`,
+          `- ${i.partner}${i.partnerChain ? ` [${i.partnerChain}]` : ''}${i.gene ? ` (${inlineText(i.gene)})` : ''}: ${i.experiments} experiment(s)${i.organismDiffer ? '; partner from another organism' : ''}${i.isoform ? `; for this entry's isoform ${i.isoform}` : ''}${i.chain ? `; for this entry's chain ${i.chain}` : ''}`,
         );
     }
     if (e.goTerms?.length)
       lines.push(
-        `**GO:** ${e.goTerms.map((g) => `${g.id} [${g.aspect}] ${g.term}${g.evidenceType ? ` (${g.evidenceType})` : ''}`).join('; ')}`,
+        `**GO:** ${e.goTerms.map((g) => `${g.id} [${inlineText(g.aspect)}] ${inlineText(g.term)}${g.evidenceType ? ` (${inlineText(g.evidenceType)})` : ''}`).join('; ')}`,
       );
     if (e.keywords?.length)
       lines.push(
-        `**Keywords:** ${e.keywords.map((k) => `${k.name} (${k.id})${k.category ? ` — ${k.category}` : ''}`).join(', ')}`,
+        `**Keywords:** ${e.keywords.map((k) => `${inlineText(k.name)} (${k.id})${k.category ? ` — ${inlineText(k.category)}` : ''}`).join(', ')}`,
       );
     if (e.xrefs && Object.keys(e.xrefs).length) {
       lines.push('**Cross-references:**');
@@ -1366,12 +1448,49 @@ function formatEntryResult(result: {
   }
   if (result.failed?.length) {
     lines.push('### Not found');
-    for (const f of result.failed) lines.push(`- **${f.accession}** — ${f.error}`);
+    for (const f of result.failed) lines.push(`- **${f.accession}** — ${inlineText(f.error)}`);
   }
   return [{ type: 'text', text: lines.join('\n').trim() }];
 }
 
-/** A row's evidence as a trailing " (PubMed:1, PubMed:2)", or nothing when it has none. */
+/**
+ * The entry audit's parts in reading order — "entry 316", "sequence 4", "annotation updated
+ * 2026-11-04", "sequence updated 2009-11-24", "first public 1987-08-13" — each only when UniProt
+ * sent it; empty when it sent none.
+ */
+function versionParts(audit: z.infer<typeof EntrySchema>['entryAudit']): string[] {
+  return [
+    audit?.entryVersion === undefined ? '' : `entry ${audit.entryVersion}`,
+    audit?.sequenceVersion === undefined ? '' : `sequence ${audit.sequenceVersion}`,
+    audit?.lastAnnotationUpdateDate
+      ? `annotation updated ${inlineText(audit.lastAnnotationUpdateDate)}`
+      : '',
+    audit?.lastSequenceUpdateDate
+      ? `sequence updated ${inlineText(audit.lastSequenceUpdateDate)}`
+      : '',
+    audit?.firstPublicDate ? `first public ${inlineText(audit.firstPublicDate)}` : '',
+  ].filter(Boolean);
+}
+
+/** An entity-shaped run ending a value (`&amp`, `&#38`), which a `;` written after it completes. */
+const TRAILING_REFERENCE = /&(?=(?:#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,31})$)/;
+
+/**
+ * An upstream value as running text, read back exactly as UniProt sent it: `escapeMarkdownInline`,
+ * plus a backslash before the `&` of an entity-shaped run that ends the value, since the `;` of a
+ * list or clause separator written after it ("…&amp; physiological direction") would complete a
+ * reference the escaper, seeing the value alone, leaves open. Identifiers — accessions, feature IDs,
+ * RHEA, CHEBI, GO, and keyword IDs, evidence strings — never come through here: their `|` and
+ * intraword `_` form no Markdown outside a table.
+ */
+function inlineText(value: string): string {
+  return escapeMarkdownInline(value).replace(TRAILING_REFERENCE, '\\&');
+}
+
+/**
+ * A row's evidence as a trailing " (ECO:0000269|PubMed:1, ECO:0000250)", each string as
+ * UniProt's notation gives it, or nothing when the row has none.
+ */
 function evidenceMark(evidence: string[] | undefined): string {
   return evidence?.length ? ` (${evidence.join(', ')})` : '';
 }
@@ -1386,34 +1505,37 @@ function biophysicochemicalLines(b: z.infer<typeof BiophysicochemicalSchema>): s
   const row = (text: string, evidence: string[] | undefined) =>
     rows.push(`- ${moleculeLabel(b.molecule)}${text}${evidenceMark(evidence)}`);
   for (const k of b.michaelisConstants ?? [])
-    row(`KM=${k.constant} ${k.unit} for ${k.substrate}`, k.evidence);
+    row(`KM=${k.constant} ${inlineText(k.unit)} for ${inlineText(k.substrate)}`, k.evidence);
   for (const v of b.maximumVelocities ?? [])
-    row(`Vmax=${v.velocity} ${v.unit} ${v.enzyme}`, v.evidence);
-  for (const t of b.kineticsNote ?? []) row(`Kinetics note: ${t.value}`, t.evidence);
-  for (const t of b.phDependence ?? []) row(`pH dependence: ${t.value}`, t.evidence);
+    row(`Vmax=${v.velocity} ${inlineText(v.unit)} ${inlineText(v.enzyme)}`, v.evidence);
+  for (const t of b.kineticsNote ?? []) row(`Kinetics note: ${inlineText(t.value)}`, t.evidence);
+  for (const t of b.phDependence ?? []) row(`pH dependence: ${inlineText(t.value)}`, t.evidence);
   for (const t of b.temperatureDependence ?? [])
-    row(`Temperature dependence: ${t.value}`, t.evidence);
-  for (const t of b.redoxPotential ?? []) row(`Redox potential: ${t.value}`, t.evidence);
+    row(`Temperature dependence: ${inlineText(t.value)}`, t.evidence);
+  for (const t of b.redoxPotential ?? [])
+    row(`Redox potential: ${inlineText(t.value)}`, t.evidence);
   if (b.absorption) {
     const { maxNm, approximate, evidence } = b.absorption;
     const max = `Abs(max)=${maxNm} nm${approximate ? ' (approximate)' : ''}`;
     row(maxNm === undefined ? 'Absorption' : `Absorption: ${max}`, evidence);
   }
-  for (const t of b.absorptionNote ?? []) row(`Absorption note: ${t.value}`, t.evidence);
+  for (const t of b.absorptionNote ?? [])
+    row(`Absorption note: ${inlineText(t.value)}`, t.evidence);
   return rows;
 }
 
 /**
  * A feature row: its type and span ("- Site 194", "- Transmembrane 646..668"), then its
- * id and description. PTM rows pass `marker` "@" ("- Disulfide bond @31..96").
+ * id, description, and `detail` (a site's ligand and ligand part, already escaped), closed by
+ * its evidence. PTM rows pass `marker` "@" ("- Disulfide bond @31..96").
  */
-function featureLine(f: z.infer<typeof FeatureSchema>, marker = ''): string {
-  return `- ${f.type} ${marker}${locationSpan(f.location)}${f.featureId ? ` [${f.featureId}]` : ''}${f.description ? `: ${f.description}` : ''}`;
+function featureLine(f: z.infer<typeof FeatureSchema>, marker = '', detail = ''): string {
+  return `- ${inlineText(f.type)} ${marker}${locationSpan(f.location)}${f.featureId ? ` [${f.featureId}]` : ''}${f.description ? `: ${inlineText(f.description)}` : ''}${detail}${evidenceMark(f.evidence)}`;
 }
 
-/** A residue change — a natural variant or a mutagenesis row — with its cross-references. */
+/** A residue change — a natural variant or a mutagenesis row — with its cross-references, closed by its evidence. */
 function residueChangeLine(v: z.infer<typeof VariantSchema>): string {
-  return `- ${locationSpan(v.location)}${v.original && v.variation ? ` ${v.original}→${v.variation}` : ''}${v.featureId ? ` [${v.featureId}]` : ''}${v.description ? `: ${v.description}` : ''}`;
+  return `- ${locationSpan(v.location)}${v.original && v.variation ? ` ${inlineText(v.original)}→${inlineText(v.variation)}` : ''}${v.featureId ? ` [${v.featureId}]` : ''}${v.description ? `: ${inlineText(v.description)}` : ''}${evidenceMark(v.evidence)}`;
 }
 
 /** The location modifiers UniProt's notation marks on the bound itself. */
@@ -1436,8 +1558,12 @@ function locationSpan(location: z.infer<typeof LocationSchema>): string {
   const to = boundToken(end, endModifier, '>');
   const span = `${isoform ? `${isoform}:` : ''}${from === to ? from : `${from}..${to}`}`;
   const unmarked = [
-    startModifier && !MARKED_MODIFIERS.has(startModifier) ? `start modifier ${startModifier}` : '',
-    endModifier && !MARKED_MODIFIERS.has(endModifier) ? `end modifier ${endModifier}` : '',
+    startModifier && !MARKED_MODIFIERS.has(startModifier)
+      ? `start modifier ${inlineText(startModifier)}`
+      : '',
+    endModifier && !MARKED_MODIFIERS.has(endModifier)
+      ? `end modifier ${inlineText(endModifier)}`
+      : '',
   ].filter(Boolean);
   return unmarked.length ? `${span} (${unmarked.join(', ')})` : span;
 }

@@ -9,8 +9,12 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
+import {
+  renderUniProtReleases,
+  UniProtReleasesSchema,
+} from '@/mcp-server/tools/release-enrichment.js';
 import type { SequenceResult } from '@/services/uniprot/types.js';
-import { ACCESSION_MESSAGE, ACCESSION_REGEX } from '@/services/uniprot/types.js';
+import { AccessionSchema } from '@/services/uniprot/types.js';
 import { getUniProtService } from '@/services/uniprot/uniprot-service.js';
 
 const SequenceRecordSchema = z
@@ -31,12 +35,9 @@ export const getSequence = tool('uniprot_get_sequence', {
     'Fetch the canonical amino-acid sequence (FASTA) for a UniProtKB accession, with length and the parsed header. Set include_isoforms to also return the alternatively-spliced isoform sequences. This is the cheap sequence-only path — for the full functional record use uniprot_get_entry. A merged accession returns the sequences of its merge target, labelled with the target accession and the requested one in mergedFrom; a demerged or deleted accession fails not_found naming its replacements or UniParc ID. Accessions come from uniprot_search_proteins or uniprot_map_ids; strip any "-N" isoform suffix (P04637-2 to P04637) before calling.',
   annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
   input: z.object({
-    accession: z
-      .string()
-      .regex(ACCESSION_REGEX, ACCESSION_MESSAGE)
-      .describe(
-        'UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
-      ),
+    accession: AccessionSchema.describe(
+      'UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
+    ),
     include_isoforms: z
       .boolean()
       .default(false)
@@ -68,6 +69,12 @@ export const getSequence = tool('uniprot_get_sequence', {
         'Isoform sequence records. Present only when include_isoforms is true and isoforms exist.',
       ),
   }),
+  enrichment: {
+    uniprotReleases: UniProtReleasesSchema,
+  },
+  enrichmentTrailer: {
+    uniprotReleases: { render: renderUniProtReleases },
+  },
   errors: [
     {
       reason: 'not_found',

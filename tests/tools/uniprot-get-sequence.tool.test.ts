@@ -21,12 +21,14 @@ import {
   expectMcpError,
   INACTIVE_MESSAGES,
   INACTIVE_STUBS,
-  redirectedResponse,
   rejectUnmockedFetch,
   requestedUrls,
   routeUpstream,
   upstreamResponse,
 } from '../helpers.js';
+import { markupIn } from '../markdown-read-back.js';
+import { fenceContents } from '../markdown-shaped.js';
+import { released } from '../release-headers.js';
 
 const getFastaMock = vi.fn();
 
@@ -78,20 +80,25 @@ describe('getSequence inactive accessions (real service, through runToolContract
   };
 
   /**
-   * UniProt as probed live: the per-accession .fasta follows a merge's 303 to the
-   * target, answers a demerged/deleted accession 200 with an empty body, and 404s an
-   * unknown one; the isoform FASTA search is empty for every inactive accession; the
-   * JSON search returns the inactive stub.
+   * UniProt as probed live: the per-accession .fasta answers a merged accession with a
+   * 303 whose relative `Location` names the target's .fasta (captured 2026-12-03), which
+   * `fetchWithTimeout` follows itself; it answers a demerged/deleted accession 200 with
+   * an empty body and 404s an unknown one; the isoform FASTA search is empty for every
+   * inactive accession; the JSON search returns the inactive stub.
    */
   function upstream() {
     const fetchStub = routeUpstream((url) => {
       if (url.pathname === '/uniprotkb/P04637.fasta') return upstreamResponse(200, P53_FASTA);
       if (url.pathname === '/uniprotkb/Q13140.fasta') {
-        return redirectedResponse(
-          'https://rest.uniprot.org/uniprotkb/P02768.fasta?from=Q13140',
-          ALBUMIN_FASTA,
-        );
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: '/uniprotkb/P02768.fasta?from=Q13140',
+            'content-type': 'text/plain;format=fasta',
+          },
+        });
       }
+      if (url.pathname === '/uniprotkb/P02768.fasta') return upstreamResponse(200, ALBUMIN_FASTA);
       if (
         url.pathname === '/uniprotkb/P62158.fasta' ||
         url.pathname === '/uniprotkb/Q9ZZZ9.fasta'
@@ -153,8 +160,11 @@ describe('getSequence inactive accessions (real service, through runToolContract
     const text = contentText(result);
     expect(text).toContain('Q13140 was merged into P02768');
     expect(text).toContain('# P02768');
-    // The redirect rode the one request the active path also makes.
-    expect(fetchStub).toHaveBeenCalledTimes(1);
+    // The 303 and its target are one request's hops, with no inactive-stub lookup.
+    expect(requestedUrls(fetchStub).map((u) => `${u.pathname}${u.search}`)).toEqual([
+      '/uniprotkb/Q13140.fasta',
+      '/uniprotkb/P02768.fasta?from=Q13140',
+    ]);
   });
 
   it('follows a merged accession with include_isoforms, returning the target canonical and isoforms', async () => {
@@ -408,5 +418,134 @@ describe('getSequence error envelope (through runToolContract)', () => {
     expect(envelope.data).not.toHaveProperty('url');
     expect(envelope.data).not.toHaveProperty('responseBody');
     expect(contentText(result)).not.toContain('rest.uniprot.org');
+  });
+});
+
+describe('getSequence accession normalization (#54, real service, through runToolContract)', () => {
+  // As rest.uniprot.org served it (captured 2026-12-03).
+  const MOTSC_FASTA =
+    '>sp|A0A0C5B5G6|MOTSC_HUMAN Mitochondrial-derived peptide MOTS-c OS=Homo sapiens OX=9606 GN=MT-RNR1 PE=1 SV=1\nMRWQEMGYIFYPRKLR\n';
+
+  it('fetches a lowercase, padded accession as its canonical form and labels the result with it', async () => {
+    const fetchStub = routeUpstream((url) =>
+      url.pathname === '/uniprotkb/A0A0C5B5G6.fasta'
+        ? upstreamResponse(200, MOTSC_FASTA)
+        : undefined,
+    );
+    vi.stubGlobal('fetch', fetchStub);
+    getFastaMock.mockImplementation(realService.getFasta.bind(realService));
+
+    const result = await runToolContract(getSequence, { accession: '\ta0a0c5b5g6\n' });
+
+    expect(result.isError).toBeFalsy();
+    expect(requestedUrls(fetchStub).map((u) => `${u.pathname}${u.search}`)).toEqual([
+      '/uniprotkb/A0A0C5B5G6.fasta',
+    ]);
+    // Served under the accession it asked for, so no mergedFrom label.
+    expect(result.structuredContent).toStrictEqual({
+      accession: 'A0A0C5B5G6',
+      canonical: {
+        header:
+          'sp|A0A0C5B5G6|MOTSC_HUMAN Mitochondrial-derived peptide MOTS-c OS=Homo sapiens OX=9606 GN=MT-RNR1 PE=1 SV=1',
+        sequence: 'MRWQEMGYIFYPRKLR',
+        length: 16,
+      },
+    });
+    const text = contentText(result);
+    expect(text).toContain('# A0A0C5B5G6 — 16 aa');
+    expect(text).not.toContain('Merged from');
+  });
+
+  it('still rejects a lowercase isoform-suffixed accession with the accession message', async () => {
+    const result = await runToolContract(getSequence, { accession: 'p04637-2' });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.InvalidParams);
+    expect(envelope.data).toMatchObject({ reason: 'invalid_arguments' });
+    expect(envelope.message).toContain(`accession: ${ACCESSION_MESSAGE}`);
+    expect(contentText(result)).toContain(`accession: ${ACCESSION_MESSAGE}`);
+    expect(getFastaMock).not.toHaveBeenCalled();
+  });
+
+  it('advertises the accession input as before: a string, the uppercase pattern, and its description', () => {
+    const json = z.toJSONSchema(getSequence.input, { io: 'input', target: 'draft-2020-12' }) as {
+      properties: Record<string, unknown>;
+    };
+    expect(json.properties.accession).toStrictEqual({
+      type: 'string',
+      pattern: '^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$',
+      description:
+        'UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
+    });
+  });
+});
+
+describe('getSequence UniProt release (#62, real service, through runToolContract)', () => {
+  const P53_FASTA = '>sp|P04637|P53_HUMAN Cellular tumor antigen p53\nMEEPQSDPSV\n';
+
+  /** The per-accession FASTA, with or without the release headers rest.uniprot.org sends. */
+  function upstream(withRelease: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname !== '/uniprotkb/P04637.fasta') return;
+        const response = upstreamResponse(200, P53_FASTA);
+        return withRelease ? released(response) : response;
+      }),
+    );
+    getFastaMock.mockImplementation(realService.getFasta.bind(realService));
+  }
+
+  it('reports the release the FASTA response named, on both surfaces', async () => {
+    upstream(true);
+    const result = await runToolContract(getSequence, { accession: 'P04637' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    expect(contentText(result)).toContain('**UniProt release:** 2026_04 (2026-11-04)');
+  });
+
+  it('leaves the release off both surfaces when the response names none', async () => {
+    upstream(false);
+    const result = await runToolContract(getSequence, { accession: 'P04637' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).not.toHaveProperty('uniprotReleases');
+    expect(contentText(result)).not.toContain('UniProt release');
+  });
+});
+
+/**
+ * The FASTA header and sequence sit in a fenced block, so they need no escaping (#59):
+ * every header line starts with ">", which no closing fence does, and a sequence is the
+ * residue lines joined into one, so no upstream line can close the fence early.
+ */
+describe('getSequence FASTA in content[] (#59, real service, through runToolContract)', () => {
+  it('keeps a Markdown-shaped header and its sequence inside the fence (characterization)', async () => {
+    const header = (id: string) =>
+      `sp|${id}|P53_HUMAN *Cellular* [tumor](antigen) <b>p53</b> _x_ | &amp; \`\`\` ### OS=Homo sapiens OX=9606`;
+    const fasta = `>${header('P04637')}\nMEEPQSDPSV\nEPPLSQETFS\n>${header('P04637-2')}\nMEEPQ\n`;
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search' ? upstreamResponse(200, fasta) : undefined,
+      ),
+    );
+    getFastaMock.mockImplementation(realService.getFasta.bind(realService));
+    const result = await runToolContract(getSequence, {
+      accession: 'P04637',
+      include_isoforms: true,
+    });
+
+    expect(result.isError).toBeFalsy();
+    const text = contentText(result);
+    expect(fenceContents(text)).toEqual([
+      `>${header('P04637')}\nMEEPQSDPSVEPPLSQETFS\n`,
+      `>${header('P04637-2')}\nMEEPQ\n`,
+    ]);
+    // Outside the fences, only identifiers and lengths: no markup anywhere.
+    expect(markupIn(text)).toEqual([]);
   });
 });

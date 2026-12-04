@@ -5,8 +5,9 @@
  *   query-grouping check tools run before any request
  *   (`unbalancedParenthesis`), the wrapper they group a clause with
  *   (`groupClause`), the accession-token test and OR-condition count a search
- *   clause is weighed by (`ACCESSION_TOKEN_REGEX`, `orConditionCount`), and the
- *   one caller-facing wording for an inactive
+ *   clause is weighed by (`ACCESSION_TOKEN_REGEX`, `orConditionCount`), the one
+ *   accession input schema every tool and resource parses an accession with
+ *   (`AccessionSchema`), and the one caller-facing wording for an inactive
  *   accession (`describeInactive`, `describeInactiveInFull`).
  *   Raw upstream sparsity is preserved: most curated sections are optional and
  *   absent on TrEMBL entries, so absence stays absence rather than a fabricated
@@ -14,41 +15,127 @@
  * @module services/uniprot/types
  */
 
+import { z } from '@cyanheads/mcp-ts-core';
+import type { TaxonStatus } from '@/services/uniprot/taxon-status.js';
+
 /**
- * ID-mapping database identifiers (`from`/`to` values), taken verbatim from the
- * live `/configure/idmapping/fields` endpoint. These are the exact strings the
+ * ID-mapping database identifiers (`from`/`to` values): every database the
+ * `/configure/idmapping/fields` endpoint marks `from: true` (`ID_MAPPING_FROM_DBS`)
+ * and every one it marks `to: true` (`ID_MAPPING_TO_DBS`), names verbatim and in
+ * the endpoint's order, held here rather than fetched so the build never depends
+ * on the network. A test pins both lists against a capture of that endpoint
+ * (`tests/fixtures/idmapping-fields.json`); re-capture it to pick up a UniProt
+ * release that adds or drops a database. These are the exact strings the
  * `/idmapping/run` form accepts — `UniProtKB-Swiss-Prot` (not `UniProtKB`) is the
  * reviewed-only target, `UniProtKB` the target that also includes TrEMBL, and
- * `UniProtKB_AC-ID` is a source only (accession or entry name) — UniProt answers
- * 400 to it as a target for every source, so it is not in `ID_MAPPING_TO_DBS`.
+ * `UniProtKB_AC-ID` is a source only (accession or entry name). Which pairs map
+ * stays UniProt's rule: an unsupported pair is a 400 the service reports as
+ * `unsupported_db_pair`. The endpoint lists the same databases after those three
+ * heads for both directions, so the lists share one tail.
  */
-export const ID_MAPPING_FROM_DBS = [
-  'UniProtKB_AC-ID',
+const ID_MAPPING_SHARED_DBS = [
+  'UniParc',
+  'UniRef50',
+  'UniRef90',
+  'UniRef100',
   'Gene_Name',
-  'GeneID',
-  'Ensembl',
-  'Ensembl_Protein',
-  'PDB',
+  'CRC64',
+  'MD5',
+  'CCDS',
+  'EMBL-GenBank-DDBJ',
+  'EMBL-GenBank-DDBJ_CDS',
+  'GI_number',
+  'PIR',
   'RefSeq_Nucleotide',
   'RefSeq_Protein',
+  'PDB',
+  'BioGRID',
+  'ComplexPortal',
+  'DIP',
+  'STRING',
   'ChEMBL',
+  'DrugBank',
+  'GuidetoPHARMACOLOGY',
+  'SwissLipids',
+  'Allergome',
+  'ESTHER',
+  'MEROPS',
+  'PeroxiBase',
+  'REBASE',
+  'TCDB',
+  'BioMuta',
+  'DMDM',
+  'CPTAC',
+  'ProteomicsDB',
+  'DNASU',
+  'Ensembl',
+  'Ensembl_Genomes',
+  'Ensembl_Genomes_Protein',
+  'Ensembl_Genomes_Transcript',
+  'Ensembl_Protein',
+  'Ensembl_Transcript',
+  'GeneID',
+  'KEGG',
+  'PATRIC',
+  'UCSC',
+  'WBParaSite',
+  'WBParaSite_Transcript-Protein',
+  'ArachnoServer',
+  'Araport',
+  'CGD',
+  'ClinPGx',
+  'ConoServer',
+  'dictyBase',
+  'EchoBASE',
+  'euHCVdb',
+  'FlyBase',
+  'GeneCards',
+  'GeneReviews',
+  'HGNC',
+  'Leproma',
+  'MaizeGDB',
+  'MGI',
+  'MIM',
+  'OpenTargets',
+  'Orphanet',
   'PomBase',
+  'PseudoCAP',
+  'RGD',
+  'SGD',
+  'TubercuList',
+  'VEuPathDB',
+  'VGNC',
+  'WormBase',
   'WormBase_Protein',
+  'WormBase_Transcript',
+  'Xenbase',
+  'ZFIN',
+  'eggNOG',
+  'GeneTree',
+  'HOGENOM',
+  'OMA',
+  'OrthoDB',
+  'BioCyc',
+  'PlantReactome',
+  'Reactome',
+  'UniPathway',
+  'ChiTaRS',
+  'GeneWiki',
+  'GenomeRNAi',
+  'PHI-base',
+  'CollecTF',
+  'DisProt',
+  'IDEAL',
 ] as const;
 
+/** The databases `/idmapping/run` accepts as `from`. */
+export const ID_MAPPING_FROM_DBS = ['UniProtKB_AC-ID', ...ID_MAPPING_SHARED_DBS] as const;
+
+/** The databases `/idmapping/run` accepts as `to`. */
 export const ID_MAPPING_TO_DBS = [
   'UniProtKB',
   'UniProtKB-Swiss-Prot',
-  'Gene_Name',
-  'GeneID',
-  'Ensembl',
-  'Ensembl_Protein',
-  'PDB',
-  'RefSeq_Nucleotide',
-  'RefSeq_Protein',
-  'ChEMBL',
-  'PomBase',
-  'WormBase_Protein',
+  ...ID_MAPPING_SHARED_DBS,
 ] as const;
 
 export type IdMappingFromDb = (typeof ID_MAPPING_FROM_DBS)[number];
@@ -57,8 +144,8 @@ export type IdMappingToDb = (typeof ID_MAPPING_TO_DBS)[number];
 /**
  * UniProtKB primary accession pattern. Covers both the 6-character format
  * (OPQ-prefix) and the 10-character format (1 or 2 alpha–digit–alpha3–digit
- * groups), used by tools and resources to validate input before calling the
- * service.
+ * groups), uppercase only: `AccessionSchema` checks it after trimming and
+ * uppercasing the input, and advertises it as the input's `pattern`.
  */
 export const ACCESSION_REGEX =
   /^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$/;
@@ -74,14 +161,27 @@ export const ACCESSION_TOKEN_REGEX = new RegExp(
 );
 
 /**
- * The rejection message every accession input pairs with `ACCESSION_REGEX`
- * (`.regex(ACCESSION_REGEX, ACCESSION_MESSAGE)`), in place of Zod's default,
- * which prints the compiled pattern. Names the format, an example, the isoform
- * suffix callers most often send by mistake, and where to get a valid one. The
- * advertised JSON Schema is unaffected — it still carries `pattern` only.
+ * The rejection message `AccessionSchema` pairs with `ACCESSION_REGEX`, in place
+ * of Zod's default, which prints the compiled pattern. Names the format, an
+ * example, the isoform suffix callers most often send by mistake, and where to
+ * get a valid one. The advertised JSON Schema is unaffected — it still carries
+ * `pattern` only.
  */
 export const ACCESSION_MESSAGE =
   'Must be a UniProtKB primary accession such as "P04637", canonical form with no "-N" isoform suffix. Find one with uniprot_search_proteins or uniprot_map_ids.';
+
+/**
+ * A UniProtKB accession input: trimmed and uppercased, then checked against
+ * `ACCESSION_REGEX`, so a handler only ever receives the canonical form. UniProt
+ * answers a lowercase accession under its uppercase one, which a by-accession
+ * lookup would then miss, and a padded one with HTTP 400. The normalizing steps
+ * add nothing to the advertised JSON Schema. Each input adds its own `.describe()`.
+ */
+export const AccessionSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(ACCESSION_REGEX, ACCESSION_MESSAGE);
 
 /**
  * Describe the first unbalanced parenthesis in a caller-supplied UniProtKB query
@@ -242,7 +342,10 @@ export type Organism = {
   mnemonic?: string;
 };
 
-/** A single curated text with its source PubMed/ECO evidence codes preserved. */
+/**
+ * A single curated text with its evidence, each string in UniProt's flat-file form
+ * `<evidenceCode>|<source>:<id>` (e.g. `ECO:0000269|PubMed:1637300`) or a bare code.
+ */
 export type EvidencedText = {
   value: string;
   evidence?: string[];
@@ -281,6 +384,24 @@ export type Reaction = {
   evidence?: string[];
   /** The isoform or chain its comment is about, as on `FunctionText`. */
   molecule?: string;
+  /**
+   * The directions UniProt records the reaction running in the cell (its
+   * `physiologicalReactions`), in UniProt's order; absent when it records none.
+   */
+  physiologicalDirections?: PhysiologicalDirection[];
+};
+
+/**
+ * One physiological direction of a reaction. Each part UniProt omits stays
+ * omitted: no Rhea ID, no evidence.
+ */
+export type PhysiologicalDirection = {
+  /** UniProt's `directionType`, e.g. "left-to-right" or "right-to-left". */
+  direction: string;
+  /** The directional Rhea ID, e.g. "RHEA:22741". */
+  rheaId?: string;
+  /** The direction's own evidence, which can differ from its reaction's. */
+  evidence?: string[];
 };
 
 /**
@@ -343,6 +464,8 @@ export type Disease = {
   omimId?: string;
   /** How the gene is involved, e.g. "The disease is caused by variants affecting the gene represented in this entry". */
   note?: string;
+  /** The disease association's own evidence, as on `EvidencedText`; its note's is not kept. */
+  evidence?: string[];
 };
 
 /**
@@ -374,6 +497,8 @@ export type Feature = {
   description?: string;
   location: FeatureLocation;
   featureId?: string;
+  /** The feature's own evidence, as on `EvidencedText`. */
+  evidence?: string[];
 };
 
 /** A ligand UniProt names on a binding site; `chebiId` is the bare `CHEBI:n` form. */
@@ -430,6 +555,8 @@ export type Variant = {
   original?: string;
   variation?: string;
   featureId?: string;
+  /** The variant's or experiment's own evidence, as on `EvidencedText`. */
+  evidence?: string[];
 };
 
 /**
@@ -520,6 +647,23 @@ export function describeInactiveInFull(entry: Parameters<typeof describeInactive
     : text;
 }
 
+/**
+ * An entry's versions and dates, keyed as UniProt's `entryAudit` keys them. Each
+ * key is omitted when UniProt sends none. Dates are `YYYY-MM-DD`.
+ */
+type EntryAudit = {
+  /** Entry version, raised by each release that changes the entry. */
+  entryVersion?: number;
+  /** Version of the canonical sequence that `length` and every feature position refer to. */
+  sequenceVersion?: number;
+  /** Last update of the entry. */
+  lastAnnotationUpdateDate?: string;
+  /** Last change to the canonical sequence. */
+  lastSequenceUpdateDate?: string;
+  /** First public release of the entry. */
+  firstPublicDate?: string;
+};
+
 /** The full curated entry, normalized into stable named sections. */
 export type Entry = {
   accession: string;
@@ -534,6 +678,8 @@ export type Entry = {
   reviewed: boolean;
   annotationScore: number;
   proteinExistence: string;
+  /** Omitted when UniProt sends no audit key. */
+  entryAudit?: EntryAudit;
   ecNumbers?: string[];
   function?: FunctionText[];
   catalyticActivity?: Reaction[];
@@ -575,6 +721,8 @@ export const ENTRY_IDENTITY_KEYS: (keyof Entry)[] = [
   'reviewed',
   'annotationScore',
   'proteinExistence',
+  // Dates the slice and names the sequence version its positions refer to.
+  'entryAudit',
 ];
 
 /** BUSCO completeness sub-report. */
@@ -614,6 +762,8 @@ export type Proteome = {
   cpdStatus?: string;
   busco?: Busco;
   genomeAssembly?: string;
+  /** When UniProt last modified the proteome, `YYYY-MM-DD`. */
+  modified?: string;
 };
 
 /** An immediate child taxon (from a follow-up search). */
@@ -635,7 +785,11 @@ export type TaxonChildrenPage = {
   cursor?: string;
 };
 
-/** A taxonomy record with its full lineage. */
+/**
+ * A taxonomy record with its full lineage. `taxonId` names the taxon the record
+ * describes — the successor when the requested ID was merged, which `mergedFrom`
+ * then names.
+ */
 export type Taxon = {
   taxonId: number;
   scientificName: string;
@@ -645,6 +799,7 @@ export type Taxon = {
   parent?: { taxonId: number; scientificName: string };
   lineage: { taxonId: number; scientificName: string; commonName?: string; rank: string }[];
   otherNames?: string[];
+  mergedFrom?: number;
 };
 
 /** A FASTA sequence record (canonical or isoform). */
@@ -730,6 +885,13 @@ export type IdMappingPage = {
   inactiveUnchecked?: number;
   failedIds: string[];
   continuation?: IdMappingContinuation;
+  /**
+   * The job's taxon filter, on a page with no mappings: that taxon's status in UniProt
+   * taxonomy, or `none` when the job has no tax_id. Absent on a page with mappings, and on
+   * an empty page whose job details could not be read or name a `taxId` that is not a
+   * taxon ID.
+   */
+  taxon?: TaxonStatus | 'none';
 };
 
 /**

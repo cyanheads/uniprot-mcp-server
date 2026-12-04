@@ -46,7 +46,7 @@ Follow this workflow with the uniprot-mcp-server tools:
 
 4. Pull the disease and variant detail. List disease associations (with OMIM ids) and notable natural variants (with their VAR/dbSNP identifiers). The record leaves out mutagenesis and interaction partners: fetch them with sections: ["mutagenesis"] or sections: ["interactions"] when experimental residue changes or binding partners bear on the question.
 
-5. Surface the cross-references for downstream hops: PDB ids (for 3D structure via protein-mcp-server), ChEMBL ids (for bioactivity via chembl), and the PubMed evidence ids behind the function annotation (for citations via pubmed).
+5. Surface the cross-references for downstream hops: PDB ids (for 3D structure via protein-mcp-server), ChEMBL ids (for bioactivity via chembl), and the PubMed ids behind the function annotation (for citations via pubmed). Each evidence reads <evidenceCode>|<source>:<id>, so a PubMed id follows the | of an evidence such as "ECO:0000269|PubMed:1637300". The ECO code says how the annotation is supported: ECO:0000269 is experimental, while ECO:0000250 (by similarity) and ECO:0000255 (sequence analysis) are inferred, not an experiment on this protein.
 
 Present the dossier as: identity, function, localization, disease & variants, and cross-references — and note the curation level so the reader can weigh manual vs. predicted annotation.`,
         },

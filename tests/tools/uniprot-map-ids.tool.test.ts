@@ -8,11 +8,17 @@
  * @module tests/tools/uniprot-map-ids.tool.test
  */
 
+import { z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { createMockContext, getEnrichment, runToolContract } from '@cyanheads/mcp-ts-core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getServerConfig } from '@/config/server-config.js';
-import type { IdMappingResult } from '@/services/uniprot/types.js';
+import {
+  ID_MAPPING_FROM_DBS,
+  ID_MAPPING_TO_DBS,
+  type IdMappingResult,
+} from '@/services/uniprot/types.js';
+import idMappingFields from '../fixtures/idmapping-fields.json' with { type: 'json' };
 import {
   contentText,
   errorEnvelope,
@@ -20,13 +26,23 @@ import {
   expectRejection,
   INACTIVE_MESSAGES,
   INACTIVE_STUBS,
+  INACTIVE_TAXA,
   rejectUnmockedFetch,
   requestedUrls,
   required,
   routeUpstream,
   UNIPROT_400_BODIES,
+  upstreamRedirect,
   upstreamResponse,
 } from '../helpers.js';
+import { markupIn, readBack } from '../markdown-read-back.js';
+import {
+  expectReadsBackAsValues,
+  MARKDOWN_SHAPED,
+  placeholder,
+  tableRows,
+} from '../markdown-shaped.js';
+import { released } from '../release-headers.js';
 
 const mapIdsMock = vi.fn();
 const resumeMappingMock = vi.fn();
@@ -1086,7 +1102,7 @@ describe('mapIds format', () => {
     expect(blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n')).toBe(
       [
         '**Status:** finished',
-        '**Next page:** re-call with continuation {"jobId":"job-pages","cursor":"cursor-2"}',
+        '**Next page:** re-call with continuation `{"jobId":"job-pages","cursor":"cursor-2"}`',
         '',
         '| From | To | Entry | Reviewed | Organism | Gene |',
         '| --- | --- | --- | --- | --- | --- |',
@@ -1118,5 +1134,608 @@ describe('mapIds format', () => {
         '| P38398 | ENSG00000012048 |',
       ].join('\n'),
     );
+  });
+});
+
+describe('mapIds databases (#61)', () => {
+  /** Every database the captured `/configure/idmapping/fields` endpoint lists, in its order. */
+  const fields = idMappingFields.groups.flatMap((group) => group.items);
+  const fromNames = fields.filter((item) => item.from).map((item) => item.name);
+  const toNames = fields.filter((item) => item.to).map((item) => item.name);
+
+  /** One input property as `tools/list` advertises it. */
+  const advertised = (property: 'from_db' | 'to_db') =>
+    (
+      z.toJSONSchema(mapIds.input, { io: 'input', target: 'draft-2020-12' }) as {
+        properties: Record<string, Record<string, unknown>>;
+      }
+    ).properties[property];
+
+  it('holds every from: true and every to: true database of the fields endpoint, verbatim and in its order', () => {
+    expect(fromNames).toHaveLength(93);
+    expect(toNames).toHaveLength(94);
+    expect(ID_MAPPING_FROM_DBS).toEqual(fromNames);
+    expect(ID_MAPPING_TO_DBS).toEqual(toNames);
+  });
+
+  it('keeps UniProtKB_AC-ID a source only and UniProtKB and UniProtKB-Swiss-Prot targets only', () => {
+    const flags = (name: string) => fields.find((item) => item.name === name);
+    expect(flags('UniProtKB_AC-ID')).toMatchObject({ from: true, to: false });
+    expect(flags('UniProtKB')).toMatchObject({ from: false, to: true });
+    expect(flags('UniProtKB-Swiss-Prot')).toMatchObject({ from: false, to: true });
+    expect(ID_MAPPING_TO_DBS).not.toContain('UniProtKB_AC-ID');
+    expect(ID_MAPPING_FROM_DBS).not.toContain('UniProtKB');
+    expect(ID_MAPPING_FROM_DBS).not.toContain('UniProtKB-Swiss-Prot');
+  });
+
+  it('advertises each list in tools/list beside a blank choice', () => {
+    expect(advertised('from_db')).toMatchObject({
+      anyOf: [
+        { type: 'string', const: '' },
+        { type: 'string', enum: fromNames },
+      ],
+    });
+    expect(advertised('to_db')).toMatchObject({
+      anyOf: [
+        { type: 'string', const: '' },
+        { type: 'string', enum: toNames },
+      ],
+    });
+  });
+
+  it.each([
+    ['MGI', 'MGI:98834'],
+    ['FlyBase', 'FBgn0003996'],
+    ['HGNC', 'HGNC:11998'],
+    ['Araport', 'AT1G01010'],
+    ['Ensembl_Genomes', 'Zm00001eb000010'],
+  ] as const)('passes from_db %s and its id %s to the service unchanged', async (fromDb, id) => {
+    mapIdsMock.mockResolvedValue({
+      status: 'finished',
+      results: [],
+      failedIds: [],
+    } satisfies IdMappingResult);
+    const result = await runToolContract(mapIds, {
+      from_db: fromDb,
+      to_db: 'UniProtKB',
+      ids: [id],
+    });
+    expect(result.isError).toBeFalsy();
+    expect(mapIdsMock).toHaveBeenCalledWith(
+      fromDb,
+      'UniProtKB',
+      [id],
+      undefined,
+      100,
+      expect.anything(),
+    );
+  });
+
+  it.each(['UniParc', 'UniRef50', 'UniRef90', 'UniRef100'] as const)(
+    'accepts %s as a target',
+    async (toDb) => {
+      mapIdsMock.mockResolvedValue({
+        status: 'finished',
+        results: [],
+        failedIds: [],
+      } satisfies IdMappingResult);
+      const result = await runToolContract(mapIds, {
+        from_db: 'UniProtKB_AC-ID',
+        to_db: toDb,
+        ids: ['P04637'],
+      });
+      expect(result.isError).toBeFalsy();
+      expect(mapIdsMock).toHaveBeenCalledWith(
+        'UniProtKB_AC-ID',
+        toDb,
+        ['P04637'],
+        undefined,
+        100,
+        expect.anything(),
+      );
+    },
+  );
+
+  it.each([
+    ['from_db', 'UniProtKB AC/ID'],
+    ['from_db', 'UniProtKB'],
+    ['from_db', 'MGI_ID'],
+    ['to_db', 'UniProtKB_AC-ID'],
+    ['to_db', ' '],
+  ])('rejects %s %j at input validation, with no service call', async (field, value) => {
+    const result = await runToolContract(mapIds, {
+      from_db: 'MGI',
+      to_db: 'UniProtKB',
+      ids: ['MGI:98834'],
+      [field]: value,
+    } as never);
+    expect(errorEnvelope(result).data).toMatchObject({ reason: 'invalid_arguments' });
+    expect(mapIdsMock).not.toHaveBeenCalled();
+  });
+
+  it('names the ID shape common sources take, the pair rule, and no short list of databases', () => {
+    const from = required(mapIds.input.shape.from_db.description, 'from_db description');
+    for (const shape of ['MGI:98834', 'HGNC:11998', 'FBgn', 'AT1G01010']) {
+      expect(from).toContain(shape);
+    }
+    const to = required(mapIds.input.shape.to_db.description, 'to_db description');
+    for (const source of [
+      'UniParc',
+      'EMBL-GenBank-DDBJ',
+      'GI_number',
+      'RefSeq_Protein',
+      'UniRef',
+    ]) {
+      expect(to).toContain(source);
+    }
+    expect(mapIds.description).not.toContain('PDB / Ensembl / RefSeq / ChEMBL / GeneID');
+  });
+
+  it('states the pair rule to_db describes as the fields endpoint’s own rules give it', () => {
+    const rules = new Map(idMappingFields.rules.map((rule) => [rule.ruleId, rule.tos]));
+    const targetsOf = (source: string) =>
+      required(rules.get(fields.find((item) => item.name === source)?.ruleId ?? -1), source);
+    for (const source of fromNames) {
+      expect(targetsOf(source)).toEqual(
+        expect.arrayContaining(['UniProtKB', 'UniProtKB-Swiss-Prot']),
+      );
+    }
+    expect([...targetsOf('UniProtKB_AC-ID')].sort()).toEqual([...toNames].sort());
+    const beyondUniProtKB = fromNames
+      .filter((source) => source !== 'UniProtKB_AC-ID')
+      .map((source): [string, string[]] => [
+        source,
+        targetsOf(source).filter((t) => t !== 'UniProtKB' && t !== 'UniProtKB-Swiss-Prot'),
+      ])
+      .filter(([, targets]) => targets.length);
+    expect(Object.fromEntries(beyondUniProtKB)).toEqual({
+      UniParc: ['UniParc'],
+      UniRef50: ['UniRef50'],
+      UniRef90: ['UniRef90'],
+      UniRef100: ['UniRef100'],
+      'EMBL-GenBank-DDBJ': ['UniParc'],
+      GI_number: ['UniParc'],
+      RefSeq_Protein: ['UniParc'],
+    });
+  });
+
+  describe('a blank database choice', () => {
+    it('parses a blank from_db and to_db as blanks the handler reads as omitted', () => {
+      expect(mapIds.input.parse({ ticket: 'job-123', from_db: '', to_db: '' })).toMatchObject({
+        ticket: 'job-123',
+        from_db: '',
+        to_db: '',
+      });
+    });
+
+    it('polls the ticket beside blank databases, with no conflict and no submission', async () => {
+      resumeMappingMock.mockResolvedValue({
+        status: 'running',
+        ticket: 'job-123',
+      } satisfies IdMappingResult);
+      const result = await runToolContract(mapIds, { ticket: 'job-123', from_db: '', to_db: '' });
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent).toMatchObject({ status: 'running', ticket: 'job-123' });
+      expect(resumeMappingMock).toHaveBeenCalledWith('job-123', 100, expect.anything());
+      expect(mapIdsMock).not.toHaveBeenCalled();
+    });
+
+    it('reads the next page beside blank databases, with no conflict and no submission', async () => {
+      resumeMappingPageMock.mockResolvedValue({
+        status: 'finished',
+        results: [{ from: 'P04637', to: 'UPI000002ED67' }],
+        failedIds: [],
+      } satisfies IdMappingResult);
+      const continuation = { jobId: 'job-123', cursor: 'cursor-2' };
+      const result = await runToolContract(mapIds, { continuation, from_db: '', to_db: '' });
+      expect(result.isError).toBeFalsy();
+      expect(resumeMappingPageMock).toHaveBeenCalledWith(continuation, 100, expect.anything());
+      expect(mapIdsMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ from_db: '', to_db: 'UniProtKB', ids: ['TP53'] }],
+      [{ from_db: 'Gene_Name', to_db: '', ids: ['TP53'] }],
+    ] satisfies [z.input<typeof mapIds.input>][])(
+      'fails missing_inputs for a submission with a blank database %j',
+      async (input) => {
+        const result = await runToolContract(mapIds, input);
+        expect(errorEnvelope(result)).toMatchObject({
+          code: JsonRpcErrorCode.ValidationError,
+          data: { reason: 'missing_inputs' },
+        });
+        expect(mapIdsMock).not.toHaveBeenCalled();
+      },
+    );
+  });
+});
+
+describe('mapIds an empty page and the taxon of its job (#56, real service through runToolContract)', () => {
+  const NO_MAPPINGS = 'Completed result page contains no mappings in the target database.';
+  const EXACT_NODE =
+    'Mapping tax_id matches an exact taxon node; use uniprot_get_taxonomy to resolve the strain taxon, or omit tax_id for a deliberately global job. Protein search taxonomy filters include descendants.';
+  const NO_TAXON =
+    'Check that each ID is a from_db identifier in the form from_db describes; a valid ID can still have no counterpart in to_db.';
+  const UNREAD_TAXON = `The job's taxon filter could not be read, so no taxon status was checked. ${NO_TAXON} ${EXACT_NODE}`;
+  const SUBMISSION_READS = [
+    '/idmapping/run',
+    '/idmapping/status/job56',
+    '/idmapping/uniprotkb/results/job56',
+  ];
+  const TICKET_READS = [
+    '/idmapping/status/job56',
+    '/idmapping/details/job56',
+    '/idmapping/uniprotkb/results/job56',
+  ];
+
+  /**
+   * Job `job56` (Gene_Name → UniProtKB, `toxR`) finished with `rows`, as rest.uniprot.org
+   * answers it: its details echo `taxId` as the submitted string, or omit it when the job has
+   * none. `/taxonomy/12` redirects to its successor 74109, `/taxonomy/3` is a deleted stub,
+   * `/taxonomy/987654321` a 404, `/taxonomy/666` a 503. Every other upstream request answers
+   * an empty 200, so an unexpected request is recorded rather than hidden behind a rejection.
+   */
+  function job56(details: () => Response, rows: unknown[] = []) {
+    const page = { results: rows, failedIds: rows.length ? [] : ['toxR'], obsoleteCount: 0 };
+    const fetchStub = routeUpstream((url) => {
+      switch (url.pathname) {
+        case '/idmapping/run':
+          return upstreamResponse(200, { jobId: 'job56' });
+        case '/idmapping/status/job56':
+          return upstreamResponse(200, { jobStatus: 'FINISHED' });
+        case '/idmapping/details/job56':
+          return details();
+        case '/idmapping/uniprotkb/results/job56':
+        case '/idmapping/results/job56':
+          return upstreamResponse(200, page);
+        case '/taxonomy/12':
+          return upstreamRedirect(INACTIVE_TAXA.mergedLocation, INACTIVE_TAXA.merged);
+        case '/taxonomy/74109':
+          return upstreamResponse(200, INACTIVE_TAXA.successor);
+        case '/taxonomy/3':
+          return upstreamResponse(200, INACTIVE_TAXA.deleted);
+        case '/taxonomy/987654321':
+          return upstreamResponse(404, { messages: ['Resource not found'] }, 'Not Found');
+        case '/taxonomy/666':
+          return upstreamResponse(503, 'Service Unavailable', 'Service Unavailable');
+        default:
+          return upstreamResponse(200, {});
+      }
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    mapIdsMock.mockImplementation(realService.mapIds.bind(realService));
+    resumeMappingMock.mockImplementation(realService.resumeMapping.bind(realService));
+    resumeMappingPageMock.mockImplementation(realService.resumeMappingPage.bind(realService));
+    return fetchStub;
+  }
+
+  /** The details of job56, as UniProt names them. */
+  const details =
+    (extra: Record<string, unknown> = {}) =>
+    () =>
+      upstreamResponse(200, { from: 'Gene_Name', to: 'UniProtKB', ids: 'toxR', ...extra });
+
+  const submission = (taxId?: number) => ({
+    from_db: 'Gene_Name' as const,
+    to_db: 'UniProtKB' as const,
+    ids: ['toxR'],
+    ...(taxId === undefined ? {} : { tax_id: taxId }),
+  });
+
+  const paths = (fetchStub: ReturnType<typeof routeUpstream>) =>
+    requestedUrls(fetchStub).map((url) => url.pathname);
+
+  /** The empty page on both surfaces, with `notice` its whole notice. */
+  function expectEmptyPage(result: Awaited<ReturnType<typeof runToolContract>>, notice: string) {
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({
+      status: 'finished',
+      results: [],
+      mappedCount: 0,
+      unmappedIds: ['toxR'],
+      notice,
+    });
+    const text = contentText(result);
+    expect(text).toContain('No mappings resolved.');
+    expect(text).toContain(notice);
+    expect(text).toContain('**Unmapped IDs:** toxR');
+  }
+
+  it('keeps the exact-taxon advice for an active taxon (characterization)', async () => {
+    job56(details());
+    const result = await runToolContract(mapIds, submission(74109));
+    expect((result.structuredContent as { notice?: string }).notice).toBe(
+      `${NO_MAPPINGS} ${EXACT_NODE}`,
+    );
+  });
+
+  it.each([
+    [12, `${NO_MAPPINGS} Taxon 12 was merged into 74109. Retry with tax_id 74109.`],
+    [3, `${NO_MAPPINGS} Taxon 3 was deleted from UniProt taxonomy.`],
+    [987654321, `${NO_MAPPINGS} UniProt taxonomy has no taxon 987654321.`],
+    [666, `${NO_MAPPINGS} ${EXACT_NODE} Whether taxon 666 is still active could not be checked.`],
+    [74109, `${NO_MAPPINGS} ${EXACT_NODE}`],
+  ])('names taxon %s on an empty page, on submission and on a ticket', async (taxId, notice) => {
+    const lookups = taxId === 12 ? ['/taxonomy/12', '/taxonomy/74109'] : [`/taxonomy/${taxId}`];
+
+    const submitted = job56(details({ taxId: String(taxId) }));
+    expectEmptyPage(await runToolContract(mapIds, submission(taxId)), notice);
+    expect(paths(submitted)).toEqual([...SUBMISSION_READS, ...lookups]);
+
+    const polled = job56(details({ taxId: String(taxId) }));
+    expectEmptyPage(await runToolContract(mapIds, { ticket: 'job56' }), notice);
+    expect(paths(polled)).toEqual([...TICKET_READS, ...lookups]);
+  });
+
+  it('names the taxon on an empty continuation page', async () => {
+    const fetchStub = job56(details({ taxId: '12' }));
+    expectEmptyPage(
+      await runToolContract(mapIds, { continuation: { jobId: 'job56', cursor: 'past-end' } }),
+      `${NO_MAPPINGS} Taxon 12 was merged into 74109. Retry with tax_id 74109.`,
+    );
+    expect(paths(fetchStub)).toEqual([
+      '/idmapping/details/job56',
+      '/idmapping/uniprotkb/results/job56',
+      '/taxonomy/12',
+      '/taxonomy/74109',
+    ]);
+  });
+
+  it.each([
+    ['a submission without tax_id', submission(), SUBMISSION_READS],
+    ['a ticket whose job has no taxId', { ticket: 'job56' }, TICKET_READS],
+  ] as const)(
+    'advises on the IDs, not tax_id, for %s, with no taxonomy request',
+    async (_case, input, requests) => {
+      const fetchStub = job56(details());
+      const result = await runToolContract(mapIds, input);
+      expectEmptyPage(result, `${NO_MAPPINGS} ${NO_TAXON}`);
+      expect(contentText(result)).not.toContain('tax_id');
+      expect(paths(fetchStub)).toEqual(requests);
+    },
+  );
+
+  it('says the taxon filter could not be read beside the identity notice when the job details fail', async () => {
+    const fetchStub = job56(() =>
+      upstreamResponse(503, { messages: ['down'] }, 'Service Unavailable'),
+    );
+    expectEmptyPage(
+      await runToolContract(mapIds, { ticket: 'job56' }),
+      `${NO_MAPPINGS} ${UNREAD_TAXON} UniProtKB target identity is unavailable for this page; generic source-to-target mappings remain usable. Reading the job's target database from UniProt's job details failed upstream (unavailable, rate-limited, or an HTML page instead of JSON), so identity was not requested.`,
+    );
+    expect(paths(fetchStub)).toEqual([
+      '/idmapping/status/job56',
+      '/idmapping/details/job56',
+      '/idmapping/results/job56',
+    ]);
+  });
+
+  it('says the taxon filter could not be read when the job names a taxId that is no taxon ID', async () => {
+    const fetchStub = job56(details({ taxId: 'abc' }));
+    expectEmptyPage(
+      await runToolContract(mapIds, { ticket: 'job56' }),
+      `${NO_MAPPINGS} ${UNREAD_TAXON}`,
+    );
+    expect(paths(fetchStub)).toEqual(TICKET_READS);
+  });
+
+  it('joins the size clamp and the merged taxon in one notice', async () => {
+    job56(details());
+    const result = await runToolContract(mapIds, { ...submission(12), size: 501 });
+    expectEmptyPage(
+      result,
+      `size 501 is above UniProt's page maximum of 500, so this page was requested at size 500. ${NO_MAPPINGS} Taxon 12 was merged into 74109. Retry with tax_id 74109.`,
+    );
+  });
+
+  it('sends no taxonomy request and no notice for a page with mappings (characterization)', async () => {
+    const row = {
+      from: 'toxR',
+      to: { primaryAccession: 'O66013', entryType: 'UniProtKB unreviewed (TrEMBL)' },
+    };
+    const fetchStub = job56(details({ taxId: '12' }), [row]);
+    const result = await runToolContract(mapIds, { ticket: 'job56' });
+    expect(result.structuredContent).toEqual({
+      status: 'finished',
+      results: [{ from: 'toxR', to: 'O66013', reviewed: false }],
+      mappedCount: 1,
+    });
+    expect(paths(fetchStub)).toEqual(TICKET_READS);
+  });
+
+  it('propagates a caller cancellation during the taxon lookup as a cancelled call', async () => {
+    const route = job56(details()).getMockImplementation();
+    const started = Promise.withResolvers<void>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: unknown, options?: RequestInit) => {
+        if (new URL(String(input)).pathname !== '/taxonomy/12')
+          return route?.(input) ?? Promise.reject(new Error('unrouted'));
+        started.resolve();
+        return new Promise<Response>((_resolve, reject) =>
+          options?.signal?.addEventListener('abort', () => reject(options.signal?.reason), {
+            once: true,
+          }),
+        );
+      }),
+    );
+    const caller = new AbortController();
+    const pending = runToolContract(mapIds, submission(12), {
+      context: { signal: caller.signal },
+    });
+    await Promise.race([started.promise, pending]);
+    caller.abort();
+    const result = await pending;
+    expect(result.isError).toBe(true);
+    expect(errorEnvelope(result).code).toBe(JsonRpcErrorCode.RequestCancelled);
+  });
+});
+
+describe('mapIds UniProt release (#62, real service, through runToolContract)', () => {
+  const continuation = { jobId: 'Abc123', cursor: 'cursor-2' };
+
+  /** A completed job's details and results page, with or without the release headers. */
+  function upstream(withRelease: boolean) {
+    const send = (response: Response) => (withRelease ? released(response) : response);
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname === '/idmapping/details/Abc123')
+          return send(upstreamResponse(200, { to: 'PDB' }));
+        if (url.pathname === '/idmapping/results/Abc123')
+          return send(upstreamResponse(200, { results: [{ from: 'P04637', to: '1TUP' }] }));
+        return;
+      }),
+    );
+    resumeMappingPageMock.mockImplementation(realService.resumeMappingPage.bind(realService));
+  }
+
+  it('reports the release the mapping responses named, on both surfaces', async () => {
+    upstream(true);
+    const result = await runToolContract(mapIds, { continuation });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      status: 'finished',
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    expect(contentText(result)).toContain('**UniProt release:** 2026_04 (2026-11-04)');
+  });
+
+  it('leaves the release off both surfaces when the responses name none', async () => {
+    upstream(false);
+    const result = await runToolContract(mapIds, { continuation });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).not.toHaveProperty('uniprotReleases');
+    expect(contentText(result)).not.toContain('UniProt release');
+  });
+});
+
+/**
+ * Mapped text renders as itself in content[] (#59): every table cell is escaped (a
+ * PATRIC ID's `|` included), so are the inactive targets' source IDs and reasons and
+ * the unmapped IDs, while the target accessions stay as written; the running ticket
+ * and the completed-page continuation render as code spans an agent copies back, in
+ * the status lines and the notice alike. structuredContent keeps every value raw.
+ * The escaping rule itself is tabled in protein-format.test.ts.
+ */
+describe('mapIds Markdown-shaped mapped text (#59, through runToolContract)', () => {
+  /** A page whose every mapped string is `text(field)`; the inactive targets' accessions are identifiers. */
+  const page = (text: (field: number) => string): IdMappingResult => ({
+    status: 'finished',
+    results: [
+      {
+        from: text(0),
+        to: text(1),
+        entryName: text(2),
+        reviewed: true,
+        organism: { taxonId: 9606, scientificName: text(3) },
+        gene: text(4),
+      },
+      {
+        from: text(5),
+        to: 'Q9ZZZ9',
+        inactive: { reason: 'DELETED', deletedReason: text(6), uniParcId: 'UPI000008B5B6' },
+      },
+      { from: text(7), to: 'Q13140', inactive: { reason: text(8), replacedBy: ['P02768'] } },
+    ],
+    failedIds: [text(9), text(10)],
+    continuation: { jobId: 'job_1', cursor: text(11) },
+  });
+
+  async function render(result: IdMappingResult) {
+    resumeMappingPageMock.mockResolvedValue(result);
+    const call = await runToolContract(mapIds, {
+      continuation: { jobId: 'job_1', cursor: 'cursor-1' },
+    });
+    expect(call.isError).toBeFalsy();
+    return call;
+  }
+
+  it("keeps a PATRIC ID's | inside its table cell (reproduction)", async () => {
+    // As rest.uniprot.org maps P0A7V8 and P0AEX9 to PATRIC (captured 2026-12-03).
+    const text = contentText(
+      await render({
+        status: 'finished',
+        results: [
+          { from: 'P0A7V8', to: 'fig|1411691.4.peg.3435' },
+          { from: 'P0AEX9', to: 'fig|1411691.4.peg.2677' },
+        ],
+        failedIds: ['P04637'],
+      }),
+    );
+
+    expect(tableRows(text)).toEqual([
+      ['From', 'To'],
+      ['P0A7V8', 'fig|1411691.4.peg.3435'],
+      ['P0AEX9', 'fig|1411691.4.peg.2677'],
+    ]);
+  });
+
+  it.each(MARKDOWN_SHAPED)('renders %j in every mapped field as text', async (value) => {
+    const plain = contentText(await render(page(placeholder)));
+    const shapedResult = await render(page(() => value));
+    const shaped = contentText(shapedResult);
+
+    const values = new Map<string, string>(
+      Array.from({ length: 12 }, (_, field) => [placeholder(field), value]),
+    );
+    // The continuation renders as its JSON in a code span, so the cursor reads back JSON-encoded.
+    values.set(placeholder(11), JSON.stringify(value).slice(1, -1));
+    expectReadsBackAsValues(plain, shaped, values);
+    expect(tableRows(shaped)[1]).toEqual([
+      value,
+      value,
+      value,
+      'true',
+      `${value} [taxon 9606]`,
+      value,
+    ]);
+    expect(markupIn(shaped)).toContain('code_inline');
+    // The inactive targets' accessions and pointers are interpolated as written.
+    for (const id of ['Q9ZZZ9 was deleted', 'UPI000008B5B6', '→ Q13140 is inactive', 'P02768']) {
+      expect(shaped).toContain(id);
+    }
+    // structuredContent carries every value raw.
+    const out = shapedResult.structuredContent as {
+      results: { from: string; to: string }[];
+      unmappedIds?: string[];
+      continuation?: { cursor: string };
+    };
+    expect(out.results[0]).toMatchObject({ from: value, to: value, gene: value });
+    expect(out.unmappedIds).toEqual([value, value]);
+    expect(out.continuation?.cursor).toBe(value);
+  });
+
+  it('renders the running ticket as a code span in the status line and the notice', async () => {
+    // A ticket of UniProt's job-id shape whose underscores an escaper would mark.
+    resumeMappingMock.mockResolvedValue({ status: 'running', ticket: '_job__1_' });
+    const result = await runToolContract(mapIds, { ticket: '_job__1_' });
+    const text = contentText(result);
+
+    expect((result.structuredContent as { notice?: string }).notice).toBe(
+      'Mapping job still running after the inline budget. Re-call with ticket "_job__1_" to keep polling it.',
+    );
+    expect(text).toContain('**Ticket:** `_job__1_` (re-call with this to poll the running job)');
+    expect(text).toContain(
+      '\n> Mapping job still running after the inline budget. Re-call with ticket "`_job__1_`" to keep polling it.',
+    );
+    expect(markupIn(text).filter((type) => type === 'code_inline')).toHaveLength(2);
+    expect(readBack(text)).toContain('Re-call with ticket "_job__1_" to keep polling it.');
+  });
+
+  it('escapes the notice at render time, keeping structuredContent.notice raw', async () => {
+    const result = await render({ status: 'finished', results: [], failedIds: ['*x*'] });
+    const notice = (result.structuredContent as { notice?: string }).notice ?? '';
+    expect(notice).toMatch(/^Completed result page contains no mappings/);
+    expect(contentText(result)).toContain(`\n> ${notice}`);
+    expect(contentText(result)).toContain('**Unmapped IDs:** \\*x\\*');
+
+    // Text another notice carries is escaped wherever the ticket's quotes are absent.
+    const renderNotice = required(mapIds.enrichmentTrailer?.notice?.render, 'notice render');
+    const quoted = renderNotice('*x* [a](b) <b> | &amp;\n- y');
+    expect(markupIn(quoted)).toEqual([]);
+    expect(readBack(quoted)).toBe('*x* [a](b) <b> | &amp;\n- y');
   });
 });

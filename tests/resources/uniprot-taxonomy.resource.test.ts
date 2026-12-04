@@ -12,11 +12,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Taxon } from '@/services/uniprot/types.js';
 import {
   expectMcpError,
+  INACTIVE_TAXA,
   rejectUnmockedFetch,
   required,
+  routeUpstream,
   UNIPROT_400_BODIES,
+  upstreamRedirect,
   upstreamResponse,
 } from '../helpers.js';
+import { released } from '../release-headers.js';
 
 const getTaxonByIdMock = vi.fn();
 
@@ -142,5 +146,78 @@ describe('taxonomyResource', () => {
     const err = await expectMcpError(taxonomyResource.handler(params, ctx));
     expect(err.code).toBe(JsonRpcErrorCode.ServiceUnavailable);
     expect((err.data as { reason?: unknown } | undefined)?.reason).toBeUndefined();
+  });
+});
+
+describe('taxonomyResource inactive taxa (real service) (#55)', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname === '/taxonomy/12')
+          return upstreamRedirect(INACTIVE_TAXA.mergedLocation, INACTIVE_TAXA.merged);
+        if (url.pathname === '/taxonomy/74109')
+          return upstreamResponse(200, INACTIVE_TAXA.successor);
+        if (url.pathname === '/taxonomy/3') return upstreamResponse(200, INACTIVE_TAXA.deleted);
+        return;
+      }),
+    );
+    getTaxonByIdMock.mockImplementation(realService.getTaxonById.bind(realService));
+  });
+
+  it("serves a merged ID as its successor's record, with mergedFrom in the JSON", async () => {
+    const ctx = createMockContext({ errors: taxonomyResource.errors });
+    const result = await taxonomyResource.handler(paramsSchema.parse({ taxonId: '12' }), ctx);
+    expect(result).toMatchObject({ taxonId: 74109, mergedFrom: 12 });
+    expect(JSON.stringify(result)).toContain('"mergedFrom":12');
+  });
+
+  it('fails a deleted ID as not_found naming the deletion', async () => {
+    const ctx = createMockContext({ errors: taxonomyResource.errors });
+    const err = await expectMcpError(
+      taxonomyResource.handler(paramsSchema.parse({ taxonId: '3' }), ctx),
+    );
+    expect(err.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(err.message).toBe('Taxon 3 was deleted from UniProt taxonomy.');
+    expect(err.data).toMatchObject({ reason: 'not_found', taxonId: '3' });
+  });
+});
+
+describe('taxonomyResource UniProt release (#62, real service)', () => {
+  /** Read taxon 9606 over a record response, with or without the release headers. */
+  async function read(withRelease: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname !== '/taxonomy/9606') return;
+        const response = upstreamResponse(200, {
+          taxonId: 9606,
+          scientificName: 'Homo sapiens',
+          rank: 'species',
+          lineage: [{ taxonId: 2759, scientificName: 'Eukaryota', rank: 'superkingdom' }],
+        });
+        return withRelease ? released(response) : response;
+      }),
+    );
+    getTaxonByIdMock.mockImplementation(realService.getTaxonById.bind(realService));
+    const ctx = createMockContext({ errors: taxonomyResource.errors });
+    return (await taxonomyResource.handler(paramsSchema.parse({ taxonId: '9606' }), ctx)) as Record<
+      string,
+      unknown
+    >;
+  }
+
+  it('adds the release the response named to the record', async () => {
+    const result = await read(true);
+
+    expect(result.taxonId).toBe(9606);
+    expect(result.uniprotReleases).toEqual([{ release: '2026_04', date: '2026-11-04' }]);
+  });
+
+  it('leaves the release out when the response names none', async () => {
+    const result = await read(false);
+
+    expect(result.taxonId).toBe(9606);
+    expect(result).not.toHaveProperty('uniprotReleases');
   });
 });

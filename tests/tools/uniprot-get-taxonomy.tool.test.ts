@@ -16,11 +16,17 @@ import {
   contentText,
   errorEnvelope,
   expectMcpError,
+  INACTIVE_TAXA,
   rejectUnmockedFetch,
   requestedUrls,
+  required,
   routeUpstream,
+  upstreamRedirect,
   upstreamResponse,
 } from '../helpers.js';
+import { markupIn, readBack } from '../markdown-read-back.js';
+import { expectReadsBackAsValues, MARKDOWN_SHAPED, placeholder } from '../markdown-shaped.js';
+import { released } from '../release-headers.js';
 
 const getTaxonByIdMock = vi.fn();
 const getTaxonByNameMock = vi.fn();
@@ -659,5 +665,304 @@ describe('getTaxonomy include_children paging (real service, through runToolCont
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).not.toHaveProperty('children');
     expect(requestedUrls(fetchStub).map((u) => u.pathname)).toEqual(['/taxonomy/1883']);
+  });
+});
+
+describe('getTaxonomy inactive taxa (real service, through runToolContract) (#55)', () => {
+  /** A taxonomy/search page of children: x-total-results plus a Link cursor when more remain. */
+  const childPage = (rows: object[], total: number, next?: string) => {
+    const response = upstreamResponse(200, { results: rows });
+    response.headers.set('x-total-results', String(total));
+    if (next) {
+      response.headers.set(
+        'link',
+        `<https://rest.uniprot.org/taxonomy/search?format=json&query=parent%3A74109&cursor=${next}&size=100>; rel="next"`,
+      );
+    }
+    return response;
+  };
+
+  /**
+   * UniProt as it answers the inactive IDs: `/taxonomy/12` 303s to its successor 74109,
+   * `/taxonomy/3` is the deleted stub, and a search answers `search` (children by cursor,
+   * '' for the first page, or the name candidates).
+   */
+  function upstreamTaxa(search: (url: URL) => Response | undefined = () => undefined) {
+    const fetchStub = routeUpstream((url) => {
+      if (url.pathname === '/taxonomy/12')
+        return upstreamRedirect(INACTIVE_TAXA.mergedLocation, INACTIVE_TAXA.merged);
+      if (url.pathname === '/taxonomy/74109') return upstreamResponse(200, INACTIVE_TAXA.successor);
+      if (url.pathname === '/taxonomy/3') return upstreamResponse(200, INACTIVE_TAXA.deleted);
+      if (url.pathname === '/taxonomy/search') return search(url);
+      return;
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    getTaxonByIdMock.mockImplementation(realService.getTaxonById.bind(realService));
+    getTaxonByNameMock.mockImplementation(realService.getTaxonByName.bind(realService));
+    getChildrenMock.mockImplementation(realService.getChildren.bind(realService));
+    return fetchStub;
+  }
+
+  it("returns a merged ID's successor with mergedFrom on both surfaces", async () => {
+    upstreamTaxa();
+    const result = await runToolContract(getTaxonomy, { taxon_id: 12 });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      taxon: { taxonId: 74109, scientificName: 'Photobacterium profundum', mergedFrom: 12 },
+    });
+    const lines = contentText(result).split('\n');
+    expect(lines[0]).toBe('# Photobacterium profundum — taxon 74109');
+    expect(lines[1]).toBe(
+      "**Merged from:** Taxon 12 was merged into 74109; this is taxon 74109's record.",
+    );
+    expect(lines[2]).toBe(
+      '**Rank:** species · **Mnemonic:** 9GAMM · **Parent:** Photobacterium [657]',
+    );
+  });
+
+  it('gives an active ID no mergedFrom and no merge line (characterization)', async () => {
+    upstreamTaxa();
+    const result = await runToolContract(getTaxonomy, { taxon_id: 74109 });
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { taxon: object }).taxon).not.toHaveProperty('mergedFrom');
+    expect(contentText(result)).not.toContain('Merged from');
+  });
+
+  it('fails a deleted ID as not_found naming the deletion, with no placeholder record', async () => {
+    upstreamTaxa();
+    const result = await runToolContract(getTaxonomy, { taxon_id: 3 });
+    const envelope = errorEnvelope(result);
+    expect(result.isError).toBe(true);
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.message).toBe('Taxon 3 was deleted from UniProt taxonomy.');
+    expect(envelope.data).toMatchObject({ reason: 'not_found' });
+    const text = contentText(result);
+    expect(text).toContain('Taxon 3 was deleted from UniProt taxonomy.');
+    expect(text).toContain('(reason not_found');
+    expect(text).not.toContain('no rank');
+  });
+
+  it('fails a numeric name whose only candidate is a stub as not_found, not an internal error', async () => {
+    upstreamTaxa(() => upstreamResponse(200, { results: [INACTIVE_TAXA.projected] }));
+    const result = await runToolContract(getTaxonomy, { name: '12' });
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.message).toBe('No taxonomy record matched the name "12".');
+    expect(envelope.data).toMatchObject({ reason: 'not_found' });
+    expect(contentText(result)).toContain('(reason not_found');
+  });
+
+  it("lists a merged ID's successor's children, and accepts the cursor re-sent with the merged ID", async () => {
+    const children = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        taxonId: from + i,
+        scientificName: `Photobacterium profundum strain ${from + i}`,
+        rank: 'strain',
+      }));
+    const fetchStub = upstreamTaxa((url) => {
+      const cursor = url.searchParams.get('cursor') ?? '';
+      if (cursor === '') return childPage(children(300000, 100), 150, 'c2');
+      if (cursor === 'c2') return childPage(children(300100, 50), 150);
+      return;
+    });
+
+    const first = await runToolContract(getTaxonomy, { taxon_id: 12, include_children: true });
+    expect(first.isError).toBeFalsy();
+    expect(first.structuredContent).toMatchObject({
+      taxon: { taxonId: 74109, mergedFrom: 12 },
+      childCount: 100,
+      totalChildren: 150,
+      cursor: '74109.c2',
+      truncated: true,
+    });
+    expect(contentText(first)).toContain('**Merged from:** Taxon 12 was merged into 74109');
+
+    const second = await runToolContract(getTaxonomy, {
+      taxon_id: 12,
+      include_children: true,
+      cursor: '74109.c2',
+    });
+    expect(second.isError).toBeFalsy();
+    const out = second.structuredContent as { children: TaxonChild[] } & Record<string, unknown>;
+    expect(out).toMatchObject({ taxon: { mergedFrom: 12 }, childCount: 50, totalChildren: 150 });
+    expect(out.children[0]).toEqual({
+      taxonId: 300100,
+      scientificName: 'Photobacterium profundum strain 300100',
+      rank: 'strain',
+    });
+    expect(out).not.toHaveProperty('cursor');
+
+    const searches = requestedUrls(fetchStub).filter((u) => u.pathname === '/taxonomy/search');
+    expect(searches.map((u) => u.searchParams.get('query'))).toEqual([
+      'parent:74109',
+      'parent:74109',
+    ]);
+    expect(searches.map((u) => u.searchParams.get('cursor'))).toEqual([null, 'c2']);
+  });
+});
+
+describe('getTaxonomy bounded candidate lists (real service, through runToolContract)', () => {
+  it('lists the first 25 of a broad name, states the total, and sends the narrowing hint on both surfaces', async () => {
+    const results = Array.from({ length: 30 }, (_, i) => ({
+      taxonId: 40001 + i,
+      scientificName: `Bluetongue virus ${i + 1}`,
+    }));
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/taxonomy/search' ? upstreamResponse(200, { results }) : undefined,
+      ),
+    );
+    getTaxonByNameMock.mockImplementation(realService.getTaxonByName.bind(realService));
+    const result = await runToolContract(getTaxonomy, { name: 'Bluetongue virus' });
+    const envelope = errorEnvelope(result);
+    const narrow = 'Narrow the name, or pass one of the listed taxon_ids.';
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.data).toMatchObject({ reason: 'no_exact_match', recovery: { hint: narrow } });
+    expect(envelope.message).toContain('30 taxa match it in part; the first 25 (use taxon_id):');
+    const text = contentText(result);
+    expect(text).toContain('40025: Bluetongue virus 25');
+    expect(text).not.toContain('40026:');
+    expect(text).toContain(narrow);
+    expect(text).toContain('(reason no_exact_match');
+  });
+});
+
+describe('getTaxonomy UniProt release (#62, real service, through runToolContract)', () => {
+  /** The taxon record, with or without the release headers rest.uniprot.org sends. */
+  function upstream(withRelease: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname !== '/taxonomy/9606') return;
+        const response = upstreamResponse(200, {
+          taxonId: 9606,
+          scientificName: 'Homo sapiens',
+          rank: 'species',
+          lineage: [{ taxonId: 2759, scientificName: 'Eukaryota', rank: 'superkingdom' }],
+        });
+        return withRelease ? released(response) : response;
+      }),
+    );
+    getTaxonByIdMock.mockImplementation(realService.getTaxonById.bind(realService));
+  }
+
+  it('reports the release the taxonomy response named, on both surfaces', async () => {
+    upstream(true);
+    const result = await runToolContract(getTaxonomy, { taxon_id: 9606 });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    expect(contentText(result)).toContain('**UniProt release:** 2026_04 (2026-11-04)');
+  });
+
+  it('leaves the release off both surfaces when the response names none', async () => {
+    upstream(false);
+    const result = await runToolContract(getTaxonomy, { taxon_id: 9606 });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).not.toHaveProperty('uniprotReleases');
+    expect(contentText(result)).not.toContain('UniProt release');
+  });
+});
+
+/**
+ * UniProt text renders as itself in content[] (#59): every upstream name and rank the
+ * record, its lineage, and its children carry is escaped where format() places it — the
+ * heading included — other names stay code spans, taxon IDs stay as written, and
+ * structuredContent keeps every value raw. The escaping rule itself is tabled in
+ * protein-format.test.ts.
+ */
+describe('getTaxonomy Markdown-shaped upstream text (#59, through runToolContract)', () => {
+  /** A record whose every upstream string is `text(field)`; taxon IDs are identifiers. */
+  const taxon = (text: (field: number) => string): Taxon => ({
+    taxonId: 29347,
+    scientificName: text(0),
+    commonName: text(1),
+    mnemonic: text(2),
+    rank: text(3),
+    parent: { taxonId: 1730, scientificName: text(4) },
+    lineage: [
+      { taxonId: 2, scientificName: text(5), commonName: text(6), rank: text(7) },
+      { taxonId: 1730, scientificName: text(8), rank: text(9) },
+    ],
+    otherNames: [text(10), text(11)],
+  });
+  const children = (text: (field: number) => string): TaxonChild[] => [
+    { taxonId: 411468, scientificName: text(12), rank: text(13) },
+    { taxonId: 411469, scientificName: text(14), rank: text(15) },
+  ];
+
+  async function render(text: (field: number) => string) {
+    getTaxonByIdMock.mockResolvedValue(taxon(text));
+    getChildrenMock.mockResolvedValue({ children: children(text), totalChildren: 2 });
+    const result = await runToolContract(getTaxonomy, { taxon_id: 29347, include_children: true });
+    expect(result.isError).toBeFalsy();
+    return result;
+  }
+
+  it('renders an emphasis- or link-shaped name and rank as text, the heading included (reproduction)', async () => {
+    getTaxonByIdMock.mockResolvedValue({
+      ...human,
+      scientificName: '[Clostridium](n) *scindens*',
+      rank: '_species_',
+    });
+    const text = contentText(await runToolContract(getTaxonomy, { taxon_id: 9606 }));
+
+    expect(markupIn(text)).not.toContain('link_open');
+    expect(markupIn(text)).not.toContain('em_open');
+    expect(readBack(text)).toContain('[Clostridium](n) *scindens* (Human) — taxon 9606');
+    expect(readBack(text)).toContain('Rank: _species_');
+  });
+
+  it.each(MARKDOWN_SHAPED)('renders %j in every upstream field as text', async (value) => {
+    const plain = contentText(await render(placeholder));
+    const shapedResult = await render(() => value);
+    const shaped = contentText(shapedResult);
+
+    expectReadsBackAsValues(
+      plain,
+      shaped,
+      new Map(Array.from({ length: 16 }, (_, field) => [placeholder(field), value])),
+    );
+    // Other names stay code spans; taxon IDs are interpolated as written.
+    expect(markupIn(shaped).filter((type) => type === 'code_inline')).toHaveLength(2);
+    for (const id of ['— taxon 29347', '[1730]', '[2, ', '[411468]', '[411469]']) {
+      expect(shaped).toContain(id);
+    }
+    // structuredContent carries every value raw.
+    const out = shapedResult.structuredContent as { taxon: Taxon; lineage: Taxon['lineage'] };
+    expect(out.taxon).toMatchObject({
+      scientificName: value,
+      rank: value,
+      otherNames: [value, value],
+    });
+    expect(out.lineage[0]).toMatchObject({ scientificName: value, commonName: value });
+  });
+
+  it('escapes the notice at render time, keeping structuredContent.notice raw', async () => {
+    getTaxonByIdMock.mockResolvedValue(human);
+    getChildrenMock.mockResolvedValue({
+      children: [
+        { taxonId: 63221, scientificName: 'Homo sapiens neanderthalensis', rank: 'subspecies' },
+      ],
+      totalChildren: 2,
+      cursor: 'next',
+    });
+    const result = await runToolContract(getTaxonomy, { taxon_id: 9606, include_children: true });
+    const notice = (result.structuredContent as { notice?: string }).notice ?? '';
+    expect(notice).toBe(
+      'This page lists 1 of 2 immediate children. Pass cursor to fetch the next page.',
+    );
+    expect(contentText(result)).toContain(`\n> ${notice}`);
+
+    // No upstream text reaches this tool's notice; the render is driven directly with some to
+    // show the trailer escapes whatever a notice carries.
+    const render = required(getTaxonomy.enrichmentTrailer?.notice?.render, 'notice render');
+    const quoted = render('*x* [a](b) <b> | &amp;\n- y');
+    expect(markupIn(quoted)).toEqual([]);
+    expect(readBack(quoted)).toBe('*x* [a](b) <b> | &amp;\n- y');
   });
 });

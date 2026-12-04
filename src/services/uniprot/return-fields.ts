@@ -33,6 +33,23 @@ const MANDATORY_FIELDS = [
 ] as const;
 
 /**
+ * UniProtKB fields that back an entry's `entryAudit`: the entry and sequence
+ * versions and the dates of the last annotation and sequence updates and of
+ * first publication. Each returns one key of UniProt's `entryAudit` object.
+ * Entry-only: search hits carry no audit.
+ */
+const ENTRY_AUDIT_FIELDS = [
+  'version',
+  'sequence_version',
+  'date_modified',
+  'date_sequence_modified',
+  'date_created',
+] as const;
+
+/** The columns every entry request carries, whatever its projection: identity, then audit. */
+const ENTRY_MANDATORY_FIELDS = [...MANDATORY_FIELDS, ...ENTRY_AUDIT_FIELDS];
+
+/**
  * Default UniProtKB `fields` projection for search results — keeps payloads
  * small while carrying the provenance signal (reviewed flag, annotation score,
  * protein-existence level) the agent needs to weigh curation quality.
@@ -50,7 +67,7 @@ const DEFAULT_SEARCH_FIELDS =
  * GeneID, STRING); any other database is one `xref_<database>` field away.
  */
 const DEFAULT_ENTRY_FIELDS = [
-  ...MANDATORY_FIELDS,
+  ...ENTRY_MANDATORY_FIELDS,
   'cc_function',
   'cc_catalytic_activity',
   'cc_cofactor',
@@ -136,6 +153,8 @@ const ENTRY_RETURN_FIELDS: readonly string[] = [
   'reviewed',
   'annotation_score',
   'protein_existence',
+  // entryAudit
+  ...ENTRY_AUDIT_FIELDS,
   // function, catalyticActivity, cofactors, subcellularLocation, disease, isoforms, interactions
   'cc_function',
   'cc_catalytic_activity',
@@ -311,8 +330,8 @@ function splitFields(
  * The upstream `fields` for a uniprot_get_entry call. With no `fields`, the
  * default projection — plus the field of each on-request section `sections`
  * names. With `fields`, the names an entry renders (aliases rewritten, any
- * `xref_<database>` kept); the service adds the identity columns, so a request
- * whose every name is ignored still returns the identity record.
+ * `xref_<database>` kept); the service adds the identity and audit columns, so a
+ * request whose every name is ignored still returns the identity record.
  */
 export function entryFieldRequest(
   fields: string | undefined,
@@ -337,22 +356,26 @@ export function searchFieldRequest(fields: string | undefined): FieldRequest {
 
 /**
  * The `fields` parameter a request carries: the default projection when
- * `fields` is undefined, else its names behind the mandatory columns. An empty
+ * `fields` is undefined, else its names behind the `mandatory` columns. An empty
  * `fields` — every name split off as ignored — sends the mandatory columns alone.
  */
-function fieldsParam(fields: string | undefined, defaults: string): string {
+function fieldsParam(
+  fields: string | undefined,
+  defaults: string,
+  mandatory: readonly string[],
+): string {
   if (fields === undefined) return defaults;
-  return [...new Set([...MANDATORY_FIELDS, ...fieldTokens(fields)])].join(',');
+  return [...new Set([...mandatory, ...fieldTokens(fields)])].join(',');
 }
 
-/** The `fields` parameter of an entry fetch (`fieldsParam`). */
+/** The `fields` parameter of an entry fetch (`fieldsParam`), the audit fields always among them. */
 export function entryFieldsParam(fields: string | undefined): string {
-  return fieldsParam(fields, DEFAULT_ENTRY_FIELDS);
+  return fieldsParam(fields, DEFAULT_ENTRY_FIELDS, ENTRY_MANDATORY_FIELDS);
 }
 
 /** The `fields` parameter of a UniProtKB search (`fieldsParam`). */
 export function searchFieldsParam(fields: string | undefined): string {
-  return fieldsParam(fields, DEFAULT_SEARCH_FIELDS);
+  return fieldsParam(fields, DEFAULT_SEARCH_FIELDS, MANDATORY_FIELDS);
 }
 
 /**

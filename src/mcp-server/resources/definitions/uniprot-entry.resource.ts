@@ -2,7 +2,7 @@
  * @fileoverview uniprot://entry/{accession} — a curated UniProtKB entry by
  *   accession, the injectable-context mirror of uniprot_get_entry's single
  *   accession path. Tool-only clients lose nothing: the same record is reachable
- *   via uniprot_get_entry. Annotation-heavy entries (P04637 serializes to ~426 KB across both output surfaces)
+ *   via uniprot_get_entry. Annotation-heavy entries (P04637 serializes to ~451 KB across both output surfaces)
  *   would otherwise inject the whole high-cardinality record; when one exceeds the
  *   outline budget this returns a bounded identity summary plus a section outline
  *   (names + byte sizes) and points to uniprot_get_entry for specific sections —
@@ -13,9 +13,9 @@
 import { resource, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { outlineOnOverflow, selectSections } from '@cyanheads/mcp-ts-core/utils';
+import { uniprotReleasesField } from '@/services/uniprot/release-log.js';
 import {
-  ACCESSION_MESSAGE,
-  ACCESSION_REGEX,
+  AccessionSchema,
   describeInactive,
   ENTRY_IDENTITY_KEYS,
 } from '@/services/uniprot/types.js';
@@ -24,15 +24,12 @@ import { getUniProtService } from '@/services/uniprot/uniprot-service.js';
 export const entryResource = resource('uniprot://entry/{accession}', {
   name: 'UniProtKB entry',
   description:
-    'A curated UniProtKB entry by accession: the default uniprot_get_entry record — names and EC numbers, function, catalytic activity, cofactors, biophysicochemical properties (enzyme kinetics, pH and temperature dependence, redox potential, absorption), active and binding sites, location and membrane topology, disease, PTMs and processing, variants, isoforms, domains, free-text comments, GO terms, keywords, and cross-references. It leaves out mutagenesis and interaction partners; fetch those with the uniprot_get_entry tool (sections:["mutagenesis"] or sections:["interactions"]). The resource mirror of uniprot_get_entry for a single accession. An inactive accession (merged, demerged, or deleted) fails not_found with a message naming its replacement. An annotation-heavy entry over the outline budget returns a bounded identity summary plus a section outline (names + byte sizes) instead of the full record — fetch specific sections with the uniprot_get_entry tool (sections:[...]).',
+    'A curated UniProtKB entry by accession: the default uniprot_get_entry record — names and EC numbers, entry and sequence versions with their dates, function, catalytic activity, cofactors, biophysicochemical properties (enzyme kinetics, pH and temperature dependence, redox potential, absorption), active and binding sites, location and membrane topology, disease, PTMs and processing, variants, isoforms, domains, free-text comments, GO terms, keywords, and cross-references. It leaves out mutagenesis and interaction partners; fetch those with the uniprot_get_entry tool (sections:["mutagenesis"] or sections:["interactions"]). The resource mirror of uniprot_get_entry for a single accession. An inactive accession (merged, demerged, or deleted) fails not_found with a message naming its replacement. An annotation-heavy entry over the outline budget returns a bounded identity summary plus a section outline (names + byte sizes) instead of the full record — fetch specific sections with the uniprot_get_entry tool (sections:[...]). The JSON also carries uniprotReleases, the UniProt release(s) the read came from.',
   mimeType: 'application/json',
   params: z.object({
-    accession: z
-      .string()
-      .regex(ACCESSION_REGEX, ACCESSION_MESSAGE)
-      .describe(
-        'UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
-      ),
+    accession: AccessionSchema.describe(
+      'UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
+    ),
   }),
   errors: [
     {
@@ -81,8 +78,9 @@ export const entryResource = resource('uniprot://entry/{accession}', {
         kind: 'outline' as const,
         sections: outcome.sections,
         notice: outcome.notice,
+        ...uniprotReleasesField(ctx),
       };
     }
-    return entry;
+    return { ...entry, ...uniprotReleasesField(ctx) };
   },
 });

@@ -18,20 +18,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getServerConfig } from '@/config/server-config.js';
 import { queryCursor } from '@/services/uniprot/query-cursor.js';
 import type { SearchPage } from '@/services/uniprot/types.js';
+import entryAuditRows from '../fixtures/entry-audit.json' with { type: 'json' };
 import {
   activeRawEntry,
   contentText,
   errorEnvelope,
   INACTIVE_MESSAGES,
   INACTIVE_STUBS,
+  INACTIVE_TAXA,
   RAW_SNIPPET_ROWS,
   rejectUnmockedFetch,
   requestedUrls,
   required,
   routeUpstream,
   UNIPROT_400_BODIES,
+  upstreamRedirect,
   upstreamResponse,
 } from '../helpers.js';
+import { markupIn, readBack } from '../markdown-read-back.js';
+import { expectReadsBackAsValues, MARKDOWN_SHAPED, placeholder } from '../markdown-shaped.js';
+import { released } from '../release-headers.js';
 
 /** An all-active search page's two client surfaces, as the tool rendered them before inactive[] existed. */
 const ALL_ACTIVE_JSON =
@@ -40,11 +46,12 @@ const ALL_ACTIVE_TEXT =
   '## Cellular tumor antigen p53 (P04637)\n**Entry:** P53_HUMAN\nReviewed (Swiss-Prot) · Score 5/5 · 393 aa · 1: Evidence at protein level\n**Organism:** Homo sapiens (Human) [taxon 9606]\n**Genes:** TP53\n\n\nQuery: `gene:TP53`\n**totalResults:** 1';
 
 const searchMock = vi.fn();
+const taxonStatusMock = vi.fn();
 
 // Only the accessor is stubbed; the module's error predicates stay real.
 vi.mock('@/services/uniprot/uniprot-service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/uniprot/uniprot-service.js')>()),
-  getUniProtService: () => ({ search: searchMock }),
+  getUniProtService: () => ({ search: searchMock, taxonStatus: taxonStatusMock }),
 }));
 
 const { searchProteins } = await import(
@@ -1467,5 +1474,421 @@ describe('searchProteins format', () => {
     expect(text).toContain('Q00003 was deleted from UniProtKB.');
     expect(text).not.toContain('UniParc');
     expect(text).not.toContain('No matching proteins.');
+  });
+});
+
+/**
+ * The entry audit (#57) is entry-only: a search requests none of its five fields, a hit carries
+ * none, and naming one in fields routes it to uniprot_get_entry. The P04637 row is as
+ * rest.uniprot.org returned it with the audit fields requested (`entry-audit.json`).
+ */
+describe('searchProteins entry audit fields (#57, real service, through runToolContract)', () => {
+  const AUDIT_FIELDS = [
+    'version',
+    'sequence_version',
+    'date_modified',
+    'date_sequence_modified',
+    'date_created',
+  ];
+  const p53Row = required(
+    entryAuditRows.results.find((r) => r.primaryAccession === 'P04637'),
+    'the P04637 fixture row',
+  );
+
+  /** Run a search through the real service, answered with the P04637 row; return its request. */
+  async function search(input: Record<string, unknown>) {
+    const fetchStub = routeUpstream((url) => {
+      if (url.pathname !== '/uniprotkb/search') return;
+      const response = upstreamResponse(200, { results: [p53Row] });
+      response.headers.set('x-total-results', '1');
+      return response;
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    searchMock.mockImplementation(realService.search.bind(realService));
+    const result = await runToolContract(searchProteins, input as never);
+    expect(result.isError).toBeFalsy();
+    const urls = requestedUrls(fetchStub);
+    expect(urls).toHaveLength(1);
+    return { result, url: required(urls[0], 'the search request') };
+  }
+
+  it('requests no audit field and returns none on a hit, with the default projection', async () => {
+    const { result, url } = await search({ query: 'gene:TP53' });
+
+    const fields = url.searchParams.get('fields')?.split(',') ?? [];
+    for (const name of AUDIT_FIELDS) expect(fields).not.toContain(name);
+    const hit = (result.structuredContent as { results: object[] }).results[0];
+    expect(hit).toMatchObject({ accession: 'P04637' });
+    expect(hit).not.toHaveProperty('entryAudit');
+    expect(contentText(result)).not.toContain('**Version:**');
+  });
+
+  it('ignores audit names in fields and routes them to uniprot_get_entry', async () => {
+    const { result, url } = await search({
+      query: 'gene:TP53',
+      fields: 'accession,version,date_modified',
+    });
+
+    const fields = url.searchParams.get('fields')?.split(',') ?? [];
+    for (const name of AUDIT_FIELDS) expect(fields).not.toContain(name);
+    const out = result.structuredContent as { ignoredFields?: string[]; notice?: string };
+    expect(out.ignoredFields).toEqual(['version', 'date_modified']);
+    expect(out.notice).toContain(
+      'uniprot_get_entry returns version, date_modified: pass these results\' accessions with fields:"version,date_modified".',
+    );
+  });
+});
+
+describe('searchProteins taxon status and the exact-node hint on an empty result (#56, real service)', () => {
+  type Out = { results: object[]; inactive?: object[]; effectiveQuery: string; notice?: string };
+
+  /**
+   * Answer every upstream request: the search with `rows`, a `/taxonomy/…` path through
+   * `taxa`, and anything else with an empty 200, so the request list is complete.
+   */
+  function upstream(rows: object[], taxa: (url: URL) => Response | undefined = () => undefined) {
+    const fetchStub = routeUpstream((url) => {
+      if (url.pathname === '/uniprotkb/search') {
+        const response = upstreamResponse(200, { results: rows });
+        response.headers.set('x-total-results', String(rows.length));
+        return response;
+      }
+      return taxa(url) ?? upstreamResponse(200, { results: [] });
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    searchMock.mockImplementation(realService.search.bind(realService));
+    taxonStatusMock.mockImplementation((taxonId: number, ctx: never) =>
+      realService.taxonStatus(taxonId, ctx),
+    );
+    return fetchStub;
+  }
+
+  /** Every request in order: the search by its query, a taxonomy read by path and query. */
+  const sent = (fetchStub: ReturnType<typeof routeUpstream>) =>
+    requestedUrls(fetchStub).map((url) =>
+      url.pathname === '/uniprotkb/search'
+        ? `search ${url.searchParams.get('query')}`
+        : `${url.pathname}${url.search}`,
+    );
+
+  /** UniProt taxonomy as live: 12 merged into 74109, 74109 active. */
+  const taxa = (url: URL) =>
+    url.pathname === '/taxonomy/12'
+      ? upstreamRedirect(INACTIVE_TAXA.mergedLocation, INACTIVE_TAXA.merged)
+      : url.pathname === '/taxonomy/74109'
+        ? upstreamResponse(200, INACTIVE_TAXA.successor)
+        : undefined;
+
+  /** The notice off structuredContent, after checking content[] quotes it whole. */
+  function noticeOf(result: Awaited<ReturnType<typeof runToolContract>>): string {
+    const notice = required((result.structuredContent as Out).notice, 'the notice');
+    expect(contentText(result)).toContain(`> ${notice}`);
+    return notice;
+  }
+
+  const P53_ROW = activeRawEntry('P04637', 'P53_HUMAN');
+  const EXACT_NODE =
+    'organism_id: in query matches the exact taxon node only; taxonomy_id: includes strains and subspecies.';
+
+  it('sends no taxonomy request for a non-empty organism_id search (characterization)', async () => {
+    const fetchStub = upstream([P53_ROW], taxa);
+    const result = await runToolContract(searchProteins, {
+      query: 'gene:TP53',
+      organism_id: 74109,
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(sent(fetchStub)).toEqual(['search (gene:TP53) AND taxonomy_id:74109 AND reviewed:true']);
+    expect(result.structuredContent).not.toHaveProperty('notice');
+  });
+
+  it.each([
+    [{ query: 'gene:NOPE' }, 'search (gene:NOPE) AND reviewed:true'],
+    // Plain text is escaped, so a taxon written in it is no exact-node clause either.
+    [
+      { text_search: 'organism_id:562 gyrA' },
+      String.raw`search (organism_id\:562 gyrA) AND reviewed:true`,
+    ],
+  ])(
+    'sends no taxonomy request and gives no exact-node hint for empty %j (characterization)',
+    async (args, search) => {
+      const fetchStub = upstream([], taxa);
+      const result = await runToolContract(searchProteins, args as never);
+
+      expect(sent(fetchStub)).toEqual([search]);
+      const notice = noticeOf(result);
+      expect(notice).toMatch(
+        /^No proteins matched the (query|plain-text search)\. Broaden the terms/,
+      );
+      expect(notice).not.toContain('Taxon');
+      expect(notice).not.toContain('exact taxon node');
+    },
+  );
+
+  it('keeps today’s advice for an active organism_id taxon (characterization)', async () => {
+    upstream([], taxa);
+    const result = await runToolContract(searchProteins, {
+      query: 'gene:NOPE',
+      organism_id: 74109,
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(noticeOf(result)).toBe(
+      'No proteins matched the query. Broaden the terms or set reviewed: false to search both Swiss-Prot and unreviewed TrEMBL. Check field syntax in query.',
+    );
+  });
+
+  it('replaces the advice with the merge and its successor for a merged organism_id', async () => {
+    const fetchStub = upstream([], taxa);
+    const result = await runToolContract(searchProteins, {
+      query: '*',
+      organism_id: 12,
+      reviewed: false,
+    });
+
+    expect(result.isError).toBeFalsy();
+    const out = result.structuredContent as Out;
+    expect(out.results).toEqual([]);
+    expect(out.effectiveQuery).toBe('(*) AND taxonomy_id:12');
+    expect(noticeOf(result)).toBe(
+      'No proteins matched the query. Taxon 12 was merged into 74109. Retry with organism_id 74109.',
+    );
+    expect(sent(fetchStub)).toEqual([
+      'search (*) AND taxonomy_id:12',
+      '/taxonomy/12?format=json',
+      '/taxonomy/74109?from=12',
+    ]);
+  });
+
+  it('keeps the advice and says the status was unchecked when the lookup fails, as a success', async () => {
+    const fetchStub = upstream([], (url) =>
+      url.pathname === '/taxonomy/12' ? upstreamResponse(503, 'Service Unavailable') : undefined,
+    );
+    const result = await runToolContract(searchProteins, {
+      query: '*',
+      organism_id: 12,
+      reviewed: false,
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(noticeOf(result)).toBe(
+      'No proteins matched the query. Broaden the terms. Check field syntax in query. Whether taxon 12 is still active could not be checked.',
+    );
+    expect(sent(fetchStub)).toEqual(['search (*) AND taxonomy_id:12', '/taxonomy/12?format=json']);
+  });
+
+  it.each([
+    '(gene_exact:gyrA OR gene_exact:recA) AND organism_id:562 AND reviewed:true',
+    'gene_exact:gyrA AND ORGANISM_ID:562',
+  ])('adds the exact-node hint to an empty query %j at no request', async (query) => {
+    const fetchStub = upstream([], taxa);
+    const result = await runToolContract(searchProteins, { query });
+
+    expect(result.isError).toBeFalsy();
+    expect(noticeOf(result)).toBe(
+      `No proteins matched the query. ${/reviewed:/.test(query) ? 'Broaden the terms.' : 'Broaden the terms or set reviewed: false to search both Swiss-Prot and unreviewed TrEMBL.'} Check field syntax in query. ${EXACT_NODE}`,
+    );
+    expect(sent(fetchStub)).toHaveLength(1);
+    expect(sent(fetchStub)[0]).toMatch(/^search /);
+  });
+
+  it('joins the size clamp, the merge, and the exact-node hint into one notice', async () => {
+    const fetchStub = upstream([], taxa);
+    const result = await runToolContract(searchProteins, {
+      query: 'organism_id:12',
+      organism_id: 12,
+      size: 501,
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(noticeOf(result)).toBe(
+      `size 501 is above UniProt's page maximum of 500, so this page was requested at size 500. No proteins matched the query. Taxon 12 was merged into 74109. Retry with organism_id 74109. ${EXACT_NODE}`,
+    );
+    expect(sent(fetchStub)).toEqual([
+      'search (organism_id:12) AND taxonomy_id:12 AND reviewed:true',
+      '/taxonomy/12?format=json',
+      '/taxonomy/74109?from=12',
+    ]);
+  });
+});
+
+describe('searchProteins UniProt release (#62, real service, through runToolContract)', () => {
+  /** One search page, with or without the release headers rest.uniprot.org sends. */
+  function upstream(withRelease: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname !== '/uniprotkb/search') return;
+        const response = upstreamResponse(200, {
+          results: [activeRawEntry('P04637', 'P53_HUMAN')],
+        });
+        response.headers.set('x-total-results', '1');
+        return withRelease ? released(response) : response;
+      }),
+    );
+    searchMock.mockImplementation(realService.search.bind(realService));
+  }
+
+  it('reports the release the search response named, on both surfaces', async () => {
+    upstream(true);
+    const result = await runToolContract(searchProteins, { query: 'gene:TP53' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    expect(contentText(result)).toContain('**UniProt release:** 2026_04 (2026-11-04)');
+  });
+
+  it('leaves the release off both surfaces when the response names none', async () => {
+    upstream(false);
+    const result = await runToolContract(searchProteins, { query: 'gene:TP53' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).not.toHaveProperty('uniprotReleases');
+    expect(contentText(result)).not.toContain('UniProt release');
+  });
+});
+
+/**
+ * UniProt text renders as itself in content[] (#59): every upstream string a hit, an
+ * inactive accession, or a facet carries is escaped where format() places it,
+ * identifiers stay as written, and structuredContent keeps every value raw. The
+ * escaping rule itself is tabled in protein-format.test.ts.
+ */
+describe('searchProteins Markdown-shaped upstream text (#59, through runToolContract)', () => {
+  /** A hit whose every upstream string is `text(field)`; the accession and taxon ID are identifiers. */
+  const hit = (text: (field: number) => string): SearchPage['results'][number] => ({
+    accession: 'A0A0B4J2F0',
+    entryName: text(0),
+    proteinName: text(1),
+    geneNames: [text(2), text(3)],
+    organism: { scientificName: text(4), commonName: text(5), taxonId: 9606 },
+    length: 393,
+    sequenceFlags: [text(6)],
+    reviewed: true,
+    annotationScore: 5,
+    proteinExistence: text(7),
+    functionSnippet: text(8),
+    functionSnippetMolecule: text(9),
+  });
+  /** A named hit, an unnamed one (its entry name heads it), two inactive accessions, and a facet. */
+  const page = (text: (field: number) => string): SearchPage => {
+    const { proteinName: _name, ...unnamed } = hit(text);
+    return {
+      results: [hit(text), { ...unnamed, accession: 'P04637' }],
+      inactive: [
+        {
+          accession: 'Q9ZZZ9',
+          reason: 'DELETED',
+          deletedReason: text(10),
+          uniParcId: 'UPI000008B5B6',
+        },
+        { accession: 'Q13140', reason: text(11), replacedBy: ['P02768'] },
+      ],
+      facets: [
+        {
+          name: 'model_organism',
+          label: text(12),
+          values: [{ value: text(13), label: text(14), count: 3 }],
+        },
+      ],
+      totalResults: 4,
+    };
+  };
+
+  async function render(searchPage: SearchPage) {
+    searchMock.mockResolvedValue(searchPage);
+    const result = await runToolContract(searchProteins, { query: 'gene:TP53', reviewed: false });
+    expect(result.isError).toBeFalsy();
+    return result;
+  }
+
+  it('renders an emphasis- or link-shaped protein or organism name as text (reproduction)', async () => {
+    const text = contentText(
+      await render({
+        ...onePage,
+        results: [
+          {
+            ...required(onePage.results[0], 'hit'),
+            proteinName: '[2Fe-2S](GS)4 cluster *assembly* protein',
+            organism: { scientificName: 'Escherichia _coli_', taxonId: 562 },
+          },
+        ],
+      }),
+    );
+
+    expect(markupIn(text)).not.toContain('link_open');
+    expect(markupIn(text)).not.toContain('em_open');
+    expect(readBack(text)).toContain('[2Fe-2S](GS)4 cluster *assembly* protein (P04637)');
+    expect(readBack(text)).toContain('Organism: Escherichia _coli_ [taxon 562]');
+  });
+
+  it("renders UniProt's length-facet bucket '>= 801' as text, not a block quote (reproduction)", async () => {
+    const text = contentText(
+      await render({
+        ...onePage,
+        facets: [
+          {
+            name: 'length',
+            label: 'Sequence length',
+            values: [
+              { label: '1 - 200', value: '[1 TO 200]', count: 9 },
+              { label: '>= 801', value: '[801 TO *]', count: 3 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(readBack(text)).toContain('1 - 200 ([1 TO 200]): 9\n>= 801 ([801 TO *]): 3');
+  });
+
+  it.each(MARKDOWN_SHAPED)('renders %j in every upstream field as text', async (value) => {
+    const plain = contentText(await render(page(placeholder)));
+    const shapedResult = await render(page(() => value));
+    const shaped = contentText(shapedResult);
+
+    expectReadsBackAsValues(
+      plain,
+      shaped,
+      new Map(Array.from({ length: 15 }, (_, field) => [placeholder(field), value])),
+    );
+    // Identifiers are interpolated as written.
+    for (const id of [
+      '(A0A0B4J2F0)',
+      '(P04637)',
+      '**Q9ZZZ9**',
+      'UPI000008B5B6',
+      'P02768',
+      '[taxon 9606]',
+      '(model_organism)',
+    ]) {
+      expect(shaped).toContain(id);
+    }
+    // structuredContent carries every value raw.
+    const out = shapedResult.structuredContent as SearchPage;
+    expect(out.results[0]).toMatchObject({ proteinName: value, proteinExistence: value });
+    expect(out.inactive[0]).toMatchObject({ deletedReason: value });
+    expect(out.facets?.[0]).toMatchObject({ label: value });
+  });
+
+  it('escapes the notice at render time, keeping structuredContent.notice raw', async () => {
+    searchMock.mockResolvedValue({ results: [], inactive: [], totalResults: 0 });
+    const result = await runToolContract(searchProteins, {
+      query: 'gene:TP53',
+      fields: 'accession,xref_pdb',
+    });
+    const notice = (result.structuredContent as { notice?: string }).notice ?? '';
+    expect(notice).toMatch(/^Ignored fields: xref_pdb — /);
+    expect(contentText(result)).toContain(`\n> ${notice}`);
+
+    // No caller text this tool sends reaches its notice with Markdown in it; the render is
+    // driven directly with some to show the trailer escapes whatever a notice carries.
+    const render = required(searchProteins.enrichmentTrailer?.notice?.render, 'notice render');
+    const quoted = render('*x* [a](b) <b> | &amp;\n- y');
+    expect(markupIn(quoted)).toEqual([]);
+    expect(readBack(quoted)).toBe('*x* [a](b) <b> | &amp;\n- y');
+    expect(quoted.split('\n').every((line) => line.startsWith('> '))).toBe(true);
   });
 });

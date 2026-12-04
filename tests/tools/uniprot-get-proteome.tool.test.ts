@@ -15,10 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getServerConfig } from '@/config/server-config.js';
 import { queryCursor } from '@/services/uniprot/query-cursor.js';
 import type { Proteome, ProteomeProteinPage } from '@/services/uniprot/types.js';
+import descendantProteomes from '../fixtures/descendant-proteomes.json' with { type: 'json' };
 import {
   contentText,
   errorEnvelope,
   expectMcpError,
+  INACTIVE_TAXA,
   RAW_ENTRIES,
   RAW_HUMAN_PROTEOME,
   RAW_PROTEOMES,
@@ -28,11 +30,16 @@ import {
   required,
   routeUpstream,
   UNIPROT_400_BODIES,
+  upstreamRedirect,
   upstreamResponse,
 } from '../helpers.js';
+import { markupIn, readBack } from '../markdown-read-back.js';
+import { expectReadsBackAsValues, MARKDOWN_SHAPED, placeholder } from '../markdown-shaped.js';
+import { released } from '../release-headers.js';
 
 const getProteomeMock = vi.fn();
 const getProteomeProteinsMock = vi.fn();
+const taxonStatusMock = vi.fn();
 
 // Only the accessor is stubbed; the module's error predicates stay real.
 vi.mock('@/services/uniprot/uniprot-service.js', async (importOriginal) => ({
@@ -40,6 +47,7 @@ vi.mock('@/services/uniprot/uniprot-service.js', async (importOriginal) => ({
   getUniProtService: () => ({
     getProteome: getProteomeMock,
     getProteomeProteins: getProteomeProteinsMock,
+    taxonStatus: taxonStatusMock,
   }),
 }));
 
@@ -493,6 +501,8 @@ describe('getProteome', () => {
     getProteomeMock.mockRejectedValue(
       notFound('No reference proteome found for taxon 99999999.', { taxonId: 99999999 }),
     );
+    // An active taxon keeps the default advice this test pins.
+    taxonStatusMock.mockResolvedValue({ taxonId: 99999999, status: 'active' });
     const ctx = createMockContext({ errors: getProteome.errors });
     const input = getProteome.input.parse({ taxon_id: 99999999 });
 
@@ -1052,5 +1062,578 @@ describe('getProteome', () => {
       );
       expect(text).toContain('\n**Additional isoforms:** 0\n');
     });
+  });
+});
+
+describe('getProteome taxon status on a taxon with no reference proteome (#56, real service)', () => {
+  /**
+   * Photobacterium profundum SS9's reference proteome as `/proteomes/search` returned it
+   * for `(taxonomy_id:74109) AND (reference:true)` (release 2026_04, captured 2026-12-03),
+   * cut to the fields the service reads. It sits on the strain node 298386, so the exact
+   * `organism_id:74109` query finds nothing and the descendant query finds it alone.
+   */
+  const RAW_SS9_PROTEOME = {
+    id: 'UP000000593',
+    taxonomy: {
+      scientificName: 'Photobacterium profundum (strain SS9)',
+      taxonId: 298386,
+      mnemonic: 'PHOPR',
+    },
+    proteomeType: 'Reference proteome',
+    proteinCount: 5328,
+    geneCount: 5328,
+    proteomeStatistics: {
+      reviewedProteinCount: 602,
+      unreviewedProteinCount: 4726,
+      isoformProteinCount: 0,
+    },
+    genomeAssembly: { assemblyId: 'GCA_000196255.1' },
+    proteomeCompletenessReport: {
+      buscoReport: {
+        complete: 1413,
+        completeSingle: 1407,
+        completeDuplicated: 6,
+        fragmented: 10,
+        missing: 22,
+        total: 1445,
+        lineageDb: 'vibrionales_odb10 (2020-03-06)',
+        score: 98,
+      },
+      cpdReport: { status: 'Outlier (high value)' },
+    },
+  };
+
+  const DEFAULT_RECOVERY =
+    'Check the UPID. For a taxon ID with no reference proteome, re-call with a parent taxon ID from its uniprot_get_taxonomy lineage to list the reference proteomes of related organisms.';
+
+  /**
+   * Answer every upstream request: a proteome search with `proteomes(query)`, a
+   * `/taxonomy/…` path through `taxa`, and anything else with an empty 200.
+   */
+  function upstream(
+    proteomes: (query: string) => object[],
+    taxa: (url: URL) => Response | undefined,
+  ) {
+    const fetchStub = routeUpstream((url) => {
+      if (url.pathname === '/proteomes/search') {
+        return upstreamResponse(200, { results: proteomes(url.searchParams.get('query') ?? '') });
+      }
+      return taxa(url) ?? upstreamResponse(200, { results: [] });
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    getProteomeMock.mockImplementation(realService.getProteome.bind(realService));
+    taxonStatusMock.mockImplementation((taxonId: number, ctx: never) =>
+      realService.taxonStatus(taxonId, ctx),
+    );
+    return fetchStub;
+  }
+
+  /** Every request in order: a proteome search by its query, a taxonomy read by path and query. */
+  const sent = (fetchStub: ReturnType<typeof routeUpstream>) =>
+    requestedUrls(fetchStub).map((url) =>
+      url.pathname === '/proteomes/search'
+        ? `proteomes ${url.searchParams.get('query')}`
+        : `${url.pathname}${url.search}`,
+    );
+
+  /** UniProt taxonomy as live: 12 merged into 74109, 74109 active. */
+  const taxa = (url: URL) =>
+    url.pathname === '/taxonomy/12'
+      ? upstreamRedirect(INACTIVE_TAXA.mergedLocation, INACTIVE_TAXA.merged)
+      : url.pathname === '/taxonomy/74109'
+        ? upstreamResponse(200, INACTIVE_TAXA.successor)
+        : undefined;
+
+  /** No reference proteome on any taxon. */
+  const none = () => [];
+
+  it('still resolves taxon 74109 to UP000000593 through its strain, with no taxonomy request (characterization)', async () => {
+    const fetchStub = upstream(
+      (query) => (query.startsWith('(taxonomy_id:74109)') ? [RAW_SS9_PROTEOME] : []),
+      taxa,
+    );
+    const result = await runToolContract(getProteome, { taxon_id: 74109 });
+
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { proteome: Proteome }).proteome).toMatchObject({
+      upid: 'UP000000593',
+      organism: { taxonId: 298386 },
+    });
+    expect(contentText(result)).toContain('# Photobacterium profundum (strain SS9) — UP000000593');
+    expect(sent(fetchStub)).toEqual([
+      'proteomes (organism_id:74109) AND (reference:true)',
+      'proteomes (taxonomy_id:74109) AND (reference:true)',
+    ]);
+  });
+
+  it('sends no taxonomy request when a UPID names no proteome (characterization)', async () => {
+    const fetchStub = upstream(none, taxa);
+    const result = await runToolContract(getProteome, { upid: 'UP000099999' });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.message).toBe('No proteome found for UPID UP000099999.');
+    expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(DEFAULT_RECOVERY);
+    expect(sent(fetchStub)).toEqual(['proteomes (upid:UP000099999)']);
+  });
+
+  it('keeps the message and recovery for an active taxon (characterization)', async () => {
+    upstream(none, taxa);
+    const result = await runToolContract(getProteome, { taxon_id: 74109 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.data).toMatchObject({ reason: 'not_found' });
+    expect(envelope.message).toBe('No reference proteome found for taxon 74109.');
+    expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(DEFAULT_RECOVERY);
+    const text = contentText(result);
+    expect(text).toContain('No reference proteome found for taxon 74109.');
+    expect(text).toContain(`Recovery: ${DEFAULT_RECOVERY}`);
+  });
+
+  it('names the merge in the message and the successor taxon_id in the recovery, on both surfaces', async () => {
+    const fetchStub = upstream(none, taxa);
+    const result = await runToolContract(getProteome, { taxon_id: 12 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.data).toMatchObject({ reason: 'not_found' });
+    expect(envelope.message).toBe(
+      'No reference proteome found for taxon 12. Taxon 12 was merged into 74109. Retry with taxon_id 74109.',
+    );
+    expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(
+      'Taxon 12 was merged into 74109. Retry with taxon_id 74109.',
+    );
+    const text = contentText(result);
+    expect(text).toContain(envelope.message);
+    // The message carries the hint whole, so content[] states the retry once.
+    expect(text.split('Retry with taxon_id 74109.')).toHaveLength(2);
+    expect(text).not.toContain(DEFAULT_RECOVERY);
+    expect(sent(fetchStub)).toEqual([
+      'proteomes (organism_id:12) AND (reference:true)',
+      'proteomes (taxonomy_id:12) AND (reference:true)',
+      '/taxonomy/12?format=json',
+      '/taxonomy/74109?from=12',
+    ]);
+  });
+
+  it('keeps the recovery and says the status was unchecked when the lookup fails', async () => {
+    const fetchStub = upstream(none, (url) =>
+      url.pathname === '/taxonomy/12' ? upstreamResponse(503, 'Service Unavailable') : undefined,
+    );
+    const result = await runToolContract(getProteome, { taxon_id: 12 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.data).toMatchObject({ reason: 'not_found' });
+    expect(envelope.message).toBe(
+      'No reference proteome found for taxon 12. Whether taxon 12 is still active could not be checked.',
+    );
+    expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(DEFAULT_RECOVERY);
+    const text = contentText(result);
+    expect(text).toContain(envelope.message);
+    expect(text).toContain(`Recovery: ${DEFAULT_RECOVERY}`);
+    expect(sent(fetchStub)).toEqual([
+      'proteomes (organism_id:12) AND (reference:true)',
+      'proteomes (taxonomy_id:12) AND (reference:true)',
+      '/taxonomy/12?format=json',
+    ]);
+  });
+});
+
+describe('getProteome descendant candidates (#58, real service)', () => {
+  /**
+   * The descendant reference proteomes `/proteomes/search` returned for
+   * `(taxonomy_id:<T>) AND (reference:true)` on release 2026_04 (captured 2026-12-03), cut to
+   * the fields the service reads: all 9 under Escherichia coli (562), both under Saccharomyces
+   * cerevisiae (4932), and the first 25 of the 18,285 under Bacteria (2).
+   */
+  const SETS = descendantProteomes;
+
+  type CandidateRow = { id: string; taxonomy: { taxonId: number; scientificName: string } };
+
+  const identities = (rows: readonly CandidateRow[]) =>
+    rows.map((row) => ({
+      upid: row.id,
+      taxonId: row.taxonomy.taxonId,
+      scientificName: row.taxonomy.scientificName,
+    }));
+
+  const listed = (row: CandidateRow) =>
+    `${row.id}: taxon ${row.taxonomy.taxonId}, ${row.taxonomy.scientificName}`;
+
+  const CONTRACT_RECOVERY = 'Re-call with upid set to one of the candidates the message lists.';
+
+  const narrow = (taxonId: number) =>
+    `Narrow taxon_id to a lower rank (uniprot_get_taxonomy with include_children lists the taxa below taxon ${taxonId}), or re-call with a listed upid.`;
+
+  /**
+   * Answer the exact-taxon query with `exact`, the descendant query with the first `size` of
+   * `rows` under `x-total-results` `header` (default `String(count)`; `null` omits it) and a next
+   * link while `count` runs past the page, and `/taxonomy/74109` with the active record.
+   */
+  function upstream(
+    rows: readonly object[],
+    opts: { count?: number; header?: string | null; exact?: readonly object[] } = {},
+  ) {
+    const count = opts.count ?? rows.length;
+    const header = opts.header === undefined ? String(count) : opts.header;
+    const fetchStub = routeUpstream((url) => {
+      if (url.pathname === '/taxonomy/74109') return upstreamResponse(200, INACTIVE_TAXA.successor);
+      if (url.pathname !== '/proteomes/search') return;
+      if (url.searchParams.get('query')?.startsWith('(organism_id:')) {
+        const response = upstreamResponse(200, { results: (opts.exact ?? []).slice(0, 1) });
+        response.headers.set('x-total-results', String(opts.exact?.length ?? 0));
+        return response;
+      }
+      const size = Number(url.searchParams.get('size'));
+      const response = upstreamResponse(200, { results: rows.slice(0, size) });
+      if (header !== null) response.headers.set('x-total-results', header);
+      if (size < count) {
+        response.headers.set(
+          'link',
+          `<https://rest.uniprot.org/proteomes/search?format=json&query=x&cursor=c2&size=${size}>; rel="next"`,
+        );
+      }
+      return response;
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    getProteomeMock.mockImplementation(realService.getProteome.bind(realService));
+    taxonStatusMock.mockImplementation((taxonId: number, ctx: never) =>
+      realService.taxonStatus(taxonId, ctx),
+    );
+    return fetchStub;
+  }
+
+  /** Each request in order: a proteome search by its query, a taxonomy read by path and query. */
+  const sent = (fetchStub: ReturnType<typeof routeUpstream>) =>
+    requestedUrls(fetchStub).map((url) =>
+      url.pathname === '/proteomes/search'
+        ? `proteomes ${url.searchParams.get('query')}`
+        : `${url.pathname}${url.search}`,
+    );
+
+  it('lists all 9 Escherichia coli candidates with their total on both surfaces, naming no URL', async () => {
+    const fetchStub = upstream(SETS['562'].results);
+    const result = await runToolContract(getProteome, { taxon_id: 562 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.InvalidParams);
+    expect(envelope.data).toEqual({
+      reason: 'ambiguous_proteome',
+      taxonId: 562,
+      totalCandidates: 9,
+      candidates: identities(SETS['562'].results),
+      recovery: { hint: CONTRACT_RECOVERY },
+    });
+    const text = contentText(result);
+    // content[] renders the message and the hint, never data: every candidate is in the text.
+    for (const row of SETS['562'].results) expect(text).toContain(listed(row));
+    expect(text).toContain('but 9 descendant reference proteomes do; choose an explicit upid: ');
+    expect(text).toContain(`Recovery: ${CONTRACT_RECOVERY}`);
+    expect(text).not.toMatch(/https?:|cursor|rest\.uniprot\.org|Narrow/);
+    expect(sent(fetchStub)).toEqual([
+      'proteomes (organism_id:562) AND (reference:true)',
+      'proteomes (taxonomy_id:562) AND (reference:true)',
+    ]);
+    expect(requestedUrls(fetchStub)[1]?.searchParams.get('size')).toBe('25');
+  });
+
+  it('lists the first 25 of 18285 Bacteria candidates and recovers through a narrower taxon_id', async () => {
+    upstream(SETS['2'].results, { count: 18285 });
+    const result = await runToolContract(getProteome, { taxon_id: 2 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.data).toEqual({
+      reason: 'ambiguous_proteome',
+      taxonId: 2,
+      totalCandidates: 18285,
+      candidates: identities(SETS['2'].results),
+      recovery: { hint: narrow(2) },
+    });
+    const text = contentText(result);
+    for (const row of SETS['2'].results) expect(text).toContain(listed(row));
+    expect(text).toContain('but 18285 descendant reference proteomes do; the first 25: ');
+    // The message carries the hint whole, so content[] states the narrowing once.
+    expect(text.split(narrow(2))).toHaveLength(2);
+    expect(text).not.toContain(CONTRACT_RECOVERY);
+    expect(text).not.toMatch(/https?:|cursor|rest\.uniprot\.org/);
+  });
+
+  it('lists both Saccharomyces cerevisiae candidates and mentions no further candidates or pages', async () => {
+    upstream(SETS['4932'].results);
+    const result = await runToolContract(getProteome, { taxon_id: 4932 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.message).toBe(
+      'No exact reference proteome exists for taxon 4932, but 2 descendant reference proteomes do; choose an explicit upid: UP000002311: taxon 559292, Saccharomyces cerevisiae (strain ATCC 204508 / S288c); UP000008335: taxon 285006, Saccharomyces cerevisiae (strain RM11-1a).',
+    );
+    expect(envelope.data).toMatchObject({ totalCandidates: 2 });
+    const text = contentText(result);
+    expect(text).toContain(envelope.message);
+    expect(text).not.toMatch(/at least|first \d|Narrow|page|https?:/);
+  });
+
+  it('reports no total when UniProt sends none and a next page follows', async () => {
+    upstream(SETS['2'].results, { count: 18285, header: null });
+    const result = await runToolContract(getProteome, { taxon_id: 2 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.data).not.toHaveProperty('totalCandidates');
+    expect(envelope.data?.candidates).toEqual(identities(SETS['2'].results));
+    expect(contentText(result)).toContain(
+      'but at least 26 descendant reference proteomes do; the first 25: ',
+    );
+    expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(narrow(2));
+  });
+
+  it('keeps an exact reference proteome ahead of descendants (characterization)', async () => {
+    const fetchStub = upstream(SETS['562'].results, { exact: [RAW_HUMAN_PROTEOME] });
+    const result = await runToolContract(getProteome, { taxon_id: 9606 });
+
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { proteome: Proteome }).proteome.upid).toBe('UP000005640');
+    expect(sent(fetchStub)).toEqual(['proteomes (organism_id:9606) AND (reference:true)']);
+  });
+
+  it('resolves a total of 1 to that proteome (characterization)', async () => {
+    upstream(SETS['562'].results.slice(0, 1));
+    const result = await runToolContract(getProteome, { taxon_id: 562 });
+
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { proteome: Proteome }).proteome).toMatchObject({
+      upid: 'UP000000625',
+      organism: { taxonId: 83333 },
+    });
+    expect(contentText(result)).toContain('# Escherichia coli (strain K12) — UP000000625');
+  });
+
+  it('keeps not_found, and its taxon-status lookup, for a total of 0 (characterization)', async () => {
+    const fetchStub = upstream([]);
+    const result = await runToolContract(getProteome, { taxon_id: 74109 });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.NotFound);
+    expect(envelope.data).toMatchObject({ reason: 'not_found' });
+    expect(envelope.message).toBe('No reference proteome found for taxon 74109.');
+    expect(sent(fetchStub)).toEqual([
+      'proteomes (organism_id:74109) AND (reference:true)',
+      'proteomes (taxonomy_id:74109) AND (reference:true)',
+      '/taxonomy/74109?format=json',
+    ]);
+  });
+});
+
+/** Answer the proteome search with one record, with or without the release headers. */
+function proteomeSearchReturns(record: object, withRelease = false) {
+  vi.stubGlobal(
+    'fetch',
+    routeUpstream((url) => {
+      if (url.pathname !== '/proteomes/search') return;
+      const response = upstreamResponse(200, { results: [record] });
+      return withRelease ? released(response) : response;
+    }),
+  );
+  getProteomeMock.mockImplementation(realService.getProteome.bind(realService));
+}
+
+describe('getProteome last-modified date (#62, real service, through runToolContract)', () => {
+  it('returns the date UniProt last modified the proteome, on both surfaces', async () => {
+    // UP000005640 as rest.uniprot.org/proteomes/search returned it (release 2026_04, 2026-12-04).
+    proteomeSearchReturns({ ...RAW_HUMAN_PROTEOME, modified: '2026-07-07' });
+    const result = await runToolContract(getProteome, { upid: 'UP000005640' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ proteome: { modified: '2026-07-07' } });
+    expect(contentText(result).split('\n')).toContain('**Modified:** 2026-07-07');
+  });
+
+  it('omits the date on both surfaces when UniProt sends none (characterization)', async () => {
+    proteomeSearchReturns(RAW_HUMAN_PROTEOME);
+    const result = await runToolContract(getProteome, { upid: 'UP000005640' });
+
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { proteome: object }).proteome).not.toHaveProperty(
+      'modified',
+    );
+    expect(contentText(result)).not.toContain('Modified');
+  });
+});
+
+describe('getProteome UniProt release (#62, real service, through runToolContract)', () => {
+  it('reports the release the proteome response named, on both surfaces', async () => {
+    proteomeSearchReturns(RAW_HUMAN_PROTEOME, true);
+    const result = await runToolContract(getProteome, { upid: 'UP000005640' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    expect(contentText(result)).toContain('**UniProt release:** 2026_04 (2026-11-04)');
+  });
+
+  it('leaves the release off both surfaces when the response names none', async () => {
+    proteomeSearchReturns(RAW_HUMAN_PROTEOME);
+    const result = await runToolContract(getProteome, { upid: 'UP000005640' });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).not.toHaveProperty('uniprotReleases');
+    expect(contentText(result)).not.toContain('UniProt release');
+  });
+});
+
+/**
+ * UniProt text renders as itself in content[] (#59): every upstream string of the
+ * proteome and its protein rows is escaped where format() places it, identifiers stay
+ * as written, and the caller's filter in the no-match notice renders as a code span
+ * an agent can copy back. structuredContent keeps every value raw. The escaping rule
+ * itself is tabled in protein-format.test.ts.
+ */
+describe('getProteome Markdown-shaped upstream text (#59, through runToolContract)', () => {
+  /** A proteome whose every upstream string is `text(field)`; the UPID and taxon ID are identifiers. */
+  const proteome = (text: (field: number) => string): Proteome => ({
+    upid: 'UP000005640',
+    proteomeType: text(0),
+    exclusionReasons: [text(1), text(2)],
+    organism: { scientificName: text(3), commonName: text(4), taxonId: 9606, mnemonic: text(5) },
+    proteinCount: 2,
+    cpdStatus: text(6),
+    busco: {
+      complete: 1,
+      completeSingle: 1,
+      completeDuplicated: 0,
+      fragmented: 0,
+      missing: 0,
+      total: 1,
+      lineageDb: text(7),
+      score: 99,
+    },
+    genomeAssembly: text(8),
+  });
+  /** A protein row whose every upstream string is `text(field)`. */
+  const protein = (text: (field: number) => string, accession: string) => ({
+    accession,
+    entryName: text(9),
+    proteinName: text(10),
+    geneNames: [text(11), text(12)],
+    organism: { scientificName: text(13), commonName: text(14), taxonId: 9606 },
+    length: 50,
+    sequenceFlags: [text(15)],
+    reviewed: false,
+    annotationScore: 1,
+    proteinExistence: text(16),
+    functionSnippet: text(17),
+    functionSnippetMolecule: text(18),
+  });
+
+  /** The proteome with a named protein row and one whose snippet starts its line (no name, no molecule). */
+  async function render(text: (field: number) => string) {
+    const {
+      proteinName: _name,
+      functionSnippetMolecule: _molecule,
+      ...bare
+    } = protein(text, 'P04637');
+    getProteomeMock.mockResolvedValue(proteome(text));
+    getProteomeProteinsMock.mockResolvedValue({
+      proteins: [protein(text, 'A0A0B4J2F0'), bare],
+      totalResults: 2,
+    } satisfies ProteomeProteinPage);
+    const result = await runToolContract(getProteome, {
+      upid: 'UP000005640',
+      include_proteins: true,
+    });
+    expect(result.isError).toBeFalsy();
+    return result;
+  }
+
+  /** A no-match protein page for `query`. */
+  async function noMatch(query: string) {
+    getProteomeMock.mockResolvedValue(humanProteome);
+    getProteomeProteinsMock.mockResolvedValue({ proteins: [], totalResults: 0 });
+    const result = await runToolContract(getProteome, {
+      upid: 'UP000005640',
+      include_proteins: true,
+      query,
+    });
+    expect(result.isError).toBeFalsy();
+    return result;
+  }
+
+  it('renders an emphasis- or link-shaped organism name and exclusion reason as text (reproduction)', async () => {
+    getProteomeMock.mockResolvedValue({
+      ...humanProteome,
+      proteomeType: 'Excluded',
+      exclusionReasons: ['_contaminated_'],
+      organism: { scientificName: '[Clostridium](n) *scindens*', taxonId: 29347 },
+    });
+    const result = await runToolContract(getProteome, { upid: 'UP000005640' });
+    const text = contentText(result);
+
+    expect(markupIn(text)).not.toContain('link_open');
+    expect(markupIn(text)).not.toContain('em_open');
+    expect(readBack(text)).toContain('[Clostridium](n) *scindens* — UP000005640');
+    expect(readBack(text)).toContain('Type: Excluded (_contaminated_)');
+  });
+
+  it.each(MARKDOWN_SHAPED)('renders %j in every upstream field as text', async (value) => {
+    const plain = contentText(await render(placeholder));
+    const shapedResult = await render(() => value);
+    const shaped = contentText(shapedResult);
+
+    expectReadsBackAsValues(
+      plain,
+      shaped,
+      new Map(Array.from({ length: 19 }, (_, field) => [placeholder(field), value])),
+    );
+    // Identifiers are interpolated as written.
+    for (const id of ['UP000005640', '**A0A0B4J2F0**', '**P04637**', '[taxon 9606]']) {
+      expect(shaped).toContain(id);
+    }
+    // structuredContent carries every value raw.
+    const out = shapedResult.structuredContent as { proteome: Proteome; proteins: object[] };
+    expect(out.proteome).toMatchObject({ proteomeType: value, exclusionReasons: [value, value] });
+    expect(out.proteins[0]).toMatchObject({ proteinName: value, functionSnippet: value });
+  });
+
+  it.each(MARKDOWN_SHAPED)(
+    'renders the filter %j in the no-match notice as a code span',
+    async (value) => {
+      const plain = contentText(await noMatch(placeholder(0)));
+      const shapedResult = await noMatch(value);
+      const shaped = contentText(shapedResult);
+
+      expect((shapedResult.structuredContent as { notice?: string }).notice).toBe(
+        `No proteins matched the filter "${value}".`,
+      );
+      // Two code spans: the query enrichment field and the filter inside the notice.
+      expect(markupIn(shaped).filter((type) => type === 'code_inline')).toHaveLength(2);
+      expectReadsBackAsValues(plain, shaped, new Map([[placeholder(0), value]]));
+    },
+  );
+
+  it('escapes a filter holding a line break, which a code span cannot carry', async () => {
+    const query = 'reviewed:true\n*AND* [a](b)';
+    const result = await noMatch(query);
+    const text = contentText(result);
+    const notice = `No proteins matched the filter "${query}".`;
+
+    expect((result.structuredContent as { notice?: string }).notice).toBe(notice);
+    const start = text.indexOf('\n> No proteins');
+    const quote = text.slice(start, text.indexOf('\n\n', start));
+    expect(markupIn(quote)).toEqual([]);
+    expect(readBack(quote)).toBe(notice);
+  });
+
+  it('keeps an authored notice without a filter as written (characterization)', async () => {
+    getProteomeMock.mockResolvedValue(humanProteome);
+    getProteomeProteinsMock.mockResolvedValue({ proteins: [], totalResults: 0 });
+    const result = await runToolContract(getProteome, {
+      upid: 'UP000005640',
+      include_proteins: true,
+      size: 600,
+    });
+
+    expect(contentText(result)).toContain(
+      "\n> size 600 is above UniProt's page maximum of 500, so this page was requested at size 500. No proteins matched this proteome page.",
+    );
   });
 });

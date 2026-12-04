@@ -3,14 +3,19 @@
  *   the accession-token test (`ACCESSION_TOKEN_REGEX`) and the OR-condition count
  *   (`orConditionCount`) uniprot_search_proteins weighs a clause by before it
  *   admits inactive stubs, with the count checked against what rest.uniprot.org
- *   accepts and refuses, and both scans timed for linear growth.
+ *   accepts and refuses, and both scans timed for linear growth; and the one
+ *   accession input schema (`AccessionSchema`) every tool and resource parses an
+ *   accession with.
  * @module tests/services/types.test
  */
 
+import { z } from '@cyanheads/mcp-ts-core';
 import { describe, expect, it } from 'vitest';
 import {
+  ACCESSION_MESSAGE,
   ACCESSION_REGEX,
   ACCESSION_TOKEN_REGEX,
+  AccessionSchema,
   MAX_OR_CONDITIONS,
   orConditionCount,
 } from '@/services/uniprot/types.js';
@@ -226,4 +231,54 @@ describe('query-clause scan cost', () => {
     },
     0,
   );
+});
+
+describe('AccessionSchema (#54)', () => {
+  it.each([
+    ['P04637', 'P04637'],
+    // UniProt's three published shapes, lowercase and mixed case.
+    ['p04637', 'P04637'],
+    ['o00139', 'O00139'],
+    ['q15086', 'Q15086'],
+    ['a2bc19', 'A2BC19'],
+    ['A2bC19', 'A2BC19'],
+    ['a0a023gpi8', 'A0A023GPI8'],
+    ['A0a0C5b5G6', 'A0A0C5B5G6'],
+    // Whitespace on either side, of any kind String.prototype.trim removes.
+    [' P04637 ', 'P04637'],
+    ['\tP04637', 'P04637'],
+    ['P04637\n', 'P04637'],
+    ['\r\n p04637 \t', 'P04637'],
+    [' a0a023gpi8　', 'A0A023GPI8'],
+  ])('parses %j to %s', (input, canonical) => {
+    expect(AccessionSchema.parse(input)).toBe(canonical);
+  });
+
+  it.each([
+    '',
+    '   ',
+    '\t\n',
+    'P04637-2',
+    'p04637-2',
+    'notanid',
+    'bad id',
+    'P0 4637',
+    'P53_HUMAN',
+    'P046371',
+  ])('rejects %j with the accession message alone', (input) => {
+    expect(AccessionSchema.safeParse(input).error?.issues.map((i) => i.message)).toEqual([
+      ACCESSION_MESSAGE,
+    ]);
+  });
+
+  it('advertises a string with the uppercase pattern and nothing else', () => {
+    const json = z.toJSONSchema(z.object({ value: AccessionSchema }), {
+      io: 'input',
+      target: 'draft-2020-12',
+    }) as { properties: Record<string, unknown> };
+    expect(json.properties.value).toStrictEqual({
+      type: 'string',
+      pattern: '^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$',
+    });
+  });
 });

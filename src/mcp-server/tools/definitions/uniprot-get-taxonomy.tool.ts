@@ -10,7 +10,12 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
-import { markdown } from '@cyanheads/mcp-ts-core/utils';
+import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
+import { quoteNotice } from '@/mcp-server/tools/protein-format.js';
+import {
+  renderUniProtReleases,
+  UniProtReleasesSchema,
+} from '@/mcp-server/tools/release-enrichment.js';
 import type { TaxonChild, TaxonChildrenPage } from '@/services/uniprot/types.js';
 import { TAXON_CHILDREN_PAGE_SIZE } from '@/services/uniprot/types.js';
 import { getUniProtService } from '@/services/uniprot/uniprot-service.js';
@@ -27,7 +32,7 @@ const LineageEntrySchema = z
 export const getTaxonomy = tool('uniprot_get_taxonomy', {
   title: 'uniprot-mcp-server: get taxonomy',
   description:
-    'Resolve a taxonomy record by NCBI taxon ID (e.g. 9606) or organism name (e.g. "Homo sapiens" or "human") — provide exactly one. Exact case-insensitive scientific names take priority, then common names, mnemonic and aliases; stray double quotes and backslashes are tolerated after exact matching. Ties and partial matches return candidate taxon IDs instead of guessing. Returns the scientific and common name, mnemonic, rank, parent, and full lineage. Set include_children for immediate child taxa in pages of 100; pass the returned cursor for the next page. Use the resolved taxon ID with uniprot_search_proteins (organism_id) or uniprot_get_proteome (taxon_id).',
+    'Resolve a taxonomy record by NCBI taxon ID (e.g. 9606) or organism name (e.g. "Homo sapiens" or "human") — provide exactly one. Exact case-insensitive scientific names take priority, then common names, mnemonic and aliases; stray double quotes and backslashes are tolerated after exact matching. Ties and partial matches return candidate taxon IDs instead of guessing. Returns the scientific and common name, mnemonic, rank, parent, and full lineage. A merged taxon ID returns the record of the taxon it was merged into, with the requested ID in mergedFrom; a deleted one fails not_found. Set include_children for immediate child taxa in pages of 100; pass the returned cursor for the next page. Use the resolved taxon ID with uniprot_search_proteins (organism_id) or uniprot_get_proteome (taxon_id).',
   annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
   input: z.object({
     taxon_id: z
@@ -77,6 +82,12 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
           .array(z.string().describe('An alternative name or synonym.'))
           .optional()
           .describe('Synonyms and alternative spellings. Omitted when none.'),
+        mergedFrom: z
+          .number()
+          .optional()
+          .describe(
+            'The requested taxon ID, present only when UniProt merged it into this taxon; the whole record, lineage and children included, is the successor. Omitted for an active ID.',
+          ),
       })
       .describe('The taxonomy record.'),
     lineage: z
@@ -122,28 +133,32 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
       .string()
       .optional()
       .describe('Paging guidance when more children remain — the total and how to continue.'),
+    uniprotReleases: UniProtReleasesSchema,
+  },
+  enrichmentTrailer: {
+    notice: { render: quoteNotice },
+    uniprotReleases: { render: renderUniProtReleases },
   },
   errors: [
     {
       reason: 'incomplete_candidates',
       code: JsonRpcErrorCode.Timeout,
       thrownBy: 'service',
-      when: 'The 45-second name lookup budget expires before all candidate pages are checked.',
-      recovery:
-        'Use a candidate taxon_id, narrow the name, or follow the candidate-search URL in the message.',
+      when: 'The 45-second name lookup budget expires before all candidate pages are checked; the message lists up to 25 candidates from the last page read.',
+      recovery: 'Use a candidate taxon_id listed in the message, or retry with a narrower name.',
     },
     {
       reason: 'ambiguous_name',
       code: JsonRpcErrorCode.InvalidParams,
       thrownBy: 'service',
-      when: 'Multiple taxa share the best exact name match.',
+      when: 'Multiple taxa share the best exact name match; the message lists up to 25 of them and the total when there are more.',
       recovery: 'Choose an explicit taxon_id from the candidates in the message.',
     },
     {
       reason: 'no_exact_match',
       code: JsonRpcErrorCode.NotFound,
       thrownBy: 'service',
-      when: 'Only partial candidate names match.',
+      when: 'Only partial candidate names match; the message lists up to 25 candidates and the total when there are more.',
       recovery: 'Check the full name or choose a candidate taxon_id from the message.',
     },
     {
@@ -161,7 +176,7 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
     {
       reason: 'not_found',
       code: JsonRpcErrorCode.NotFound,
-      when: 'The taxon ID or name did not resolve to a record.',
+      when: 'The taxon ID is unknown or was deleted from UniProt taxonomy (the message says which), or no taxon carries the name.',
       recovery: 'Check the spelling or the NCBI taxon ID and try again.',
     },
     {
@@ -235,6 +250,7 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
 
     ctx.log.info('Taxonomy resolved', {
       taxonId: taxon.taxonId,
+      ...(taxon.mergedFrom ? { mergedFrom: taxon.mergedFrom } : {}),
       rank: taxon.rank,
       children: children?.length ?? 0,
     });
@@ -243,11 +259,19 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
     return { taxon: rest, lineage, ...(children ? { children } : {}) };
   },
 
+  // Names and ranks are escaped per value — UniProt names hold no line break, so the heading
+  // reads them back too; other names stay code spans and taxon IDs are identifiers.
   format: (result) => {
+    const esc = escapeMarkdownInline;
     const t = result.taxon;
     const lines = [
-      `# ${t.scientificName}${t.commonName ? ` (${t.commonName})` : ''} — taxon ${t.taxonId}`,
-      `**Rank:** ${t.rank}${t.mnemonic ? ` · **Mnemonic:** ${t.mnemonic}` : ''}${t.parent ? ` · **Parent:** ${t.parent.scientificName} [${t.parent.taxonId}]` : ''}`,
+      `# ${esc(t.scientificName)}${t.commonName ? ` (${esc(t.commonName)})` : ''} — taxon ${t.taxonId}`,
+      ...(t.mergedFrom
+        ? [
+            `**Merged from:** Taxon ${t.mergedFrom} was merged into ${t.taxonId}; this is taxon ${t.taxonId}'s record.`,
+          ]
+        : []),
+      `**Rank:** ${esc(t.rank)}${t.mnemonic ? ` · **Mnemonic:** ${esc(t.mnemonic)}` : ''}${t.parent ? ` · **Parent:** ${esc(t.parent.scientificName)} [${t.parent.taxonId}]` : ''}`,
     ];
     if (t.otherNames?.length)
       lines.push(
@@ -257,7 +281,7 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
       `**Lineage:** ${result.lineage
         .map(
           (l) =>
-            `${l.scientificName}${l.commonName ? ` (${l.commonName})` : ''} [${l.taxonId}, ${l.rank}]`,
+            `${esc(l.scientificName)}${l.commonName ? ` (${esc(l.commonName)})` : ''} [${l.taxonId}, ${esc(l.rank)}]`,
         )
         .join(' > ')}`,
     );
@@ -265,7 +289,7 @@ export const getTaxonomy = tool('uniprot_get_taxonomy', {
       lines.push(`## Children (${result.children.length})`);
       if (!result.children.length) lines.push('No immediate child taxa.');
       for (const c of result.children)
-        lines.push(`- ${c.scientificName} [${c.taxonId}] (${c.rank})`);
+        lines.push(`- ${esc(c.scientificName)} [${c.taxonId}] (${esc(c.rank)})`);
     }
     return [{ type: 'text', text: lines.join('\n') }];
   },

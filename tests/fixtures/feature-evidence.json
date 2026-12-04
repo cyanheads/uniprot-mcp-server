@@ -1,0 +1,1033 @@
+{
+  "results": [
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P04637",
+      "uniProtkbId": "P53_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "Cellular tumor antigen p53"
+          }
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "Antigen NY-CO-13"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Phosphoprotein p53"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Tumor suppressor p53"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "TP53"
+          },
+          "synonyms": [
+            {
+              "value": "P53"
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "DISEASE",
+          "disease": {
+            "diseaseId": "Esophageal cancer",
+            "diseaseAccession": "DI-01537",
+            "acronym": "ESCR",
+            "description": "A malignancy of the esophagus. The most common types are esophageal squamous cell carcinoma and adenocarcinoma. Cancer of the esophagus remains a devastating disease because it is usually not detected until it has progressed to an advanced incurable stage.",
+            "diseaseCrossReference": {
+              "database": "MIM",
+              "id": "133239"
+            }
+          },
+          "note": {
+            "texts": [
+              {
+                "value": "The disease is caused by variants affecting the gene represented in this entry"
+              }
+            ]
+          }
+        },
+        {
+          "commentType": "DISEASE",
+          "disease": {
+            "diseaseId": "Li-Fraumeni syndrome",
+            "diseaseAccession": "DI-01904",
+            "acronym": "LFS",
+            "description": "An autosomal dominant familial cancer syndrome that in its classic form is defined by the existence of a proband affected by a sarcoma before 45 years with a first degree relative affected by any tumor before 45 years and another first degree relative with any tumor before 45 years or a sarcoma at any age. Other clinical definitions for LFS have been proposed and called Li-Fraumeni like syndrome (LFL). In these families affected relatives develop a diverse set of malignancies at unusually early ages. Four types of cancers account for 80% of tumors occurring in TP53 germline mutation carriers: breast cancers, soft tissue and bone sarcomas, brain tumors (astrocytomas) and adrenocortical carcinomas. Less frequent tumors include choroid plexus carcinoma or papilloma before the age of 15, rhabdomyosarcoma before the age of 5, leukemia, Wilms tumor, malignant phyllodes tumor, colorectal and gastric cancers.",
+            "diseaseCrossReference": {
+              "database": "MIM",
+              "id": "151623"
+            },
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "10484981"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "1565144"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "1737852"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "1933902"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "1978757"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "2259385"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "36108750"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "7887414"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "8825920"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "9452042"
+              }
+            ]
+          },
+          "note": {
+            "texts": [
+              {
+                "value": "The disease is caused by variants affecting the gene represented in this entry"
+              }
+            ]
+          }
+        },
+        {
+          "commentType": "DISEASE",
+          "disease": {
+            "diseaseId": "Adrenocortical carcinoma",
+            "diseaseAccession": "DI-02740",
+            "acronym": "ADCC",
+            "description": "A malignant neoplasm of the adrenal cortex and a rare childhood tumor. It occurs with increased frequency in patients with Beckwith-Wiedemann syndrome and Li-Fraumeni syndrome.",
+            "diseaseCrossReference": {
+              "database": "MIM",
+              "id": "202300"
+            },
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11481490"
+              }
+            ]
+          },
+          "note": {
+            "texts": [
+              {
+                "value": "The disease is caused by variants affecting the gene represented in this entry"
+              }
+            ]
+          }
+        }
+      ],
+      "features": [
+        {
+          "type": "Chain",
+          "location": {
+            "start": {
+              "value": 1,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 393,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "Cellular tumor antigen p53",
+          "featureId": "PRO_0000185703"
+        },
+        {
+          "type": "DNA binding",
+          "location": {
+            "start": {
+              "value": 102,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 292,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "16793544"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "18996393"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "20364130"
+            }
+          ]
+        },
+        {
+          "type": "Region",
+          "location": {
+            "start": {
+              "value": 100,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 370,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "Interaction with HIPK1",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000250"
+            }
+          ]
+        },
+        {
+          "type": "Region",
+          "location": {
+            "start": {
+              "value": 241,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 248,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "Interaction with the 53BP2 SH3 domain"
+        },
+        {
+          "type": "Motif",
+          "location": {
+            "start": {
+              "value": 17,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 25,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "TADI"
+        },
+        {
+          "type": "Site",
+          "location": {
+            "start": {
+              "value": 120,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 120,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "Interaction with DNA",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "16793544"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "18996393"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "20364130"
+            }
+          ]
+        },
+        {
+          "type": "Binding site",
+          "location": {
+            "start": {
+              "value": 176,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 176,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "",
+          "featureCrossReferences": [
+            {
+              "database": "ChEBI",
+              "id": "CHEBI:29105"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "14534297"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "16793544"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17015838"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "18650397"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "19515728"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "20142040"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "20364130"
+            }
+          ],
+          "ligand": {
+            "name": "Zn(2+)",
+            "id": "ChEBI:CHEBI:29105"
+          }
+        },
+        {
+          "type": "Modified residue",
+          "location": {
+            "start": {
+              "value": 15,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 15,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "Phosphoserine; by CDK5, PRPK, AMPK, NUAK1 and ATM",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "10570149"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "11554766"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15866171"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17108107"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17591690"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17967874"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "21317932"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "28842590"
+            }
+          ]
+        },
+        {
+          "type": "Mutagenesis",
+          "location": {
+            "start": {
+              "value": 15,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 15,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "Loss of interaction with PPP2R5C, PPP2CAANDPPP2R1A.",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17967874"
+            }
+          ],
+          "alternativeSequence": {
+            "originalSequence": "S",
+            "alternativeSequences": ["A"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in sporadic cancers; somatic mutation; dbSNP:rs138729528",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs138729528"
+            }
+          ],
+          "featureId": "VAR_005928",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["C"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in LFS; germline mutation and in sporadic cancers; somatic mutation; dbSNP:rs138729528",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs138729528"
+            }
+          ],
+          "featureId": "VAR_005929",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["G"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in LFS; germline mutation and in sporadic cancers; somatic mutation; does not induce SNAI1 degradation; reduces interaction with ZNF385A; dbSNP:rs28934578",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28934578"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "16959974"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17719541"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "1868473"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "20385133"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "27657329"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "7887414"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "8825920"
+            }
+          ],
+          "featureId": "VAR_005932",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["H"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in LFS; germline mutation and in sporadic cancers; somatic mutation; dbSNP:rs28934578",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28934578"
+            }
+          ],
+          "featureId": "VAR_005930",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["L"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in sporadic cancers; somatic mutation",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "17719541"
+            }
+          ],
+          "featureId": "VAR_005931",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["P"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in a sporadic cancer; somatic mutation",
+          "featureId": "VAR_044916",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["Q"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 175,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 175,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in sporadic cancers; somatic mutation",
+          "featureId": "VAR_044917",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["S"]
+          }
+        }
+      ],
+      "sequence": {
+        "length": 393
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI000002ED67"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "A0A1B0GTW7",
+      "uniProtkbId": "CIROP_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000303",
+                "source": "PubMed",
+                "id": "34903892"
+              }
+            ],
+            "value": "Ciliated left-right organizer metallopeptidase"
+          },
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "Q9VH19"
+                }
+              ],
+              "value": "3.4.24.-"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ],
+              "value": "Leishmanolysin-like peptidase 2"
+            }
+          }
+        ],
+        "flag": "Precursor"
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000312",
+                "source": "HGNC",
+                "id": "HGNC:53647"
+              }
+            ],
+            "value": "CIROP"
+          },
+          "synonyms": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000312",
+                  "source": "HGNC",
+                  "id": "HGNC:53647"
+                }
+              ],
+              "value": "LMLN2"
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "DISEASE",
+          "disease": {
+            "diseaseId": "Heterotaxy, visceral, 12, autosomal",
+            "diseaseAccession": "DI-06243",
+            "acronym": "HTX12",
+            "description": "A form of visceral heterotaxy, a complex disorder due to disruption of the normal left-right asymmetry of the thoracoabdominal organs. Visceral heterotaxy or situs ambiguus results in randomization of the placement of visceral organs, including the heart, lungs, liver, spleen, and stomach. The organs are oriented randomly with respect to the left-right axis and with respect to one another. It can be associated with a variety of congenital defects including cardiac malformations. Early death may occur. HTX12 inheritance is autosomal recessive.",
+            "diseaseCrossReference": {
+              "database": "MIM",
+              "id": "619702"
+            },
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "34903892"
+              }
+            ]
+          },
+          "note": {
+            "texts": [
+              {
+                "value": "The disease is caused by variants affecting the gene represented in this entry"
+              }
+            ]
+          }
+        }
+      ],
+      "features": [],
+      "sequence": {
+        "length": 788
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0007E52C07"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P69905",
+      "uniProtkbId": "HBA_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "Hemoglobin subunit alpha"
+          }
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "Alpha-globin"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Hemoglobin alpha chain"
+            }
+          }
+        ],
+        "contains": [
+          {
+            "recommendedName": {
+              "fullName": {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000303",
+                    "source": "PubMed",
+                    "id": "18077343"
+                  }
+                ],
+                "value": "Hemopressin"
+              }
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "HBA1"
+          }
+        },
+        {
+          "geneName": {
+            "value": "HBA2"
+          }
+        }
+      ],
+      "comments": [],
+      "features": [
+        {
+          "type": "Binding site",
+          "location": {
+            "start": {
+              "value": 88,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 88,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "proximal binding residue",
+          "featureCrossReferences": [
+            {
+              "database": "ChEBI",
+              "id": "CHEBI:60344"
+            },
+            {
+              "database": "ChEBI",
+              "id": "CHEBI:18248"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000255",
+              "source": "PROSITE-ProRule",
+              "id": "PRU00238"
+            }
+          ],
+          "ligand": {
+            "name": "heme b",
+            "id": "ChEBI:CHEBI:60344"
+          },
+          "ligandPart": {
+            "name": "Fe",
+            "id": "ChEBI:CHEBI:18248"
+          }
+        }
+      ],
+      "sequence": {
+        "length": 142
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0000000239"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P09938",
+      "uniProtkbId": "RIR2_YEAST",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Saccharomyces cerevisiae (strain ATCC 204508 / S288c)",
+        "commonName": "Baker's yeast",
+        "taxonId": 559292,
+        "lineage": [
+          "Eukaryota",
+          "Fungi",
+          "Dikarya",
+          "Ascomycota",
+          "Saccharomycotina",
+          "Saccharomycetes",
+          "Saccharomycetales",
+          "Saccharomycetaceae",
+          "Saccharomyces"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "Ribonucleoside-diphosphate reductase small chain 1"
+          },
+          "ecNumbers": [
+            {
+              "value": "1.17.4.1"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "Ribonucleotide reductase R2 subunit 1"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Ribonucleotide reductase small subunit 1"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "RNR2"
+          },
+          "synonyms": [
+            {
+              "value": "CRT6"
+            }
+          ],
+          "orderedLocusNames": [
+            {
+              "value": "YJL026W"
+            }
+          ],
+          "orfNames": [
+            {
+              "value": "J1271"
+            }
+          ]
+        }
+      ],
+      "comments": [],
+      "features": [
+        {
+          "type": "Active site",
+          "location": {
+            "start": {
+              "value": 183,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 183,
+              "modifier": "EXACT"
+            }
+          },
+          "description": ""
+        },
+        {
+          "type": "Binding site",
+          "location": {
+            "start": {
+              "value": 176,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 176,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "",
+          "featureCrossReferences": [
+            {
+              "database": "ChEBI",
+              "id": "CHEBI:24875"
+            }
+          ],
+          "ligand": {
+            "name": "Fe cation",
+            "id": "ChEBI:CHEBI:24875",
+            "label": "1"
+          }
+        }
+      ],
+      "sequence": {
+        "length": 399
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0000053009"
+      }
+    }
+  ]
+}

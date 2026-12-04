@@ -1,0 +1,367 @@
+{
+  "results": [
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P19367",
+      "uniProtkbId": "HXK1_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000305"
+              }
+            ],
+            "value": "Hexokinase-1"
+          },
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "1637300"
+                }
+              ],
+              "value": "2.7.1.1"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000303",
+                  "source": "PubMed",
+                  "id": "8706938"
+                }
+              ],
+              "value": "Brain form hexokinase"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000303",
+                  "source": "PubMed",
+                  "id": "9531504"
+                }
+              ],
+              "value": "Hexokinase type I"
+            },
+            "shortNames": [
+              {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000303",
+                    "source": "PubMed",
+                    "id": "9531504"
+                  }
+                ],
+                "value": "HK I"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "P05708"
+                }
+              ],
+              "value": "Hexokinase-A"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000312",
+                "source": "HGNC",
+                "id": "HGNC:4922"
+              }
+            ],
+            "value": "HK1"
+          }
+        }
+      ],
+      "comments": [
+        {
+          "texts": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "P05708"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "1637300"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "25316723"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "27374331"
+                }
+              ],
+              "value": "Catalyzes the phosphorylation of various hexoses, such as D-glucose, D-glucosamine, D-fructose, D-mannose and 2-deoxy-D-glucose, to hexose 6-phosphate (D-glucose 6-phosphate, D-glucosamine 6-phosphate, D-fructose 6-phosphate, D-mannose 6-phosphate and 2-deoxy-D-glucose 6-phosphate, respectively) (PubMed:1637300, PubMed:25316723, PubMed:27374331). Does not phosphorylate N-acetyl-D-glucosamine (PubMed:27374331). Mediates the initial step of glycolysis by catalyzing phosphorylation of D-glucose to D-glucose 6-phosphate (By similarity). Involved in innate immunity and inflammation by acting as a pattern recognition receptor for bacterial peptidoglycan (PubMed:27374331). When released in the cytosol, N-acetyl-D-glucosamine component of bacterial peptidoglycan inhibits the hexokinase activity of HK1 and causes its dissociation from mitochondrial outer membrane, thereby activating the NLRP3 inflammasome (PubMed:27374331)"
+            }
+          ],
+          "commentType": "FUNCTION"
+        }
+      ],
+      "sequence": {
+        "length": 917
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0000111BA5"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "F4JSH1",
+      "uniProtkbId": "APY7_ARATH",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Arabidopsis thaliana",
+        "commonName": "Mouse-ear cress",
+        "taxonId": 3702,
+        "lineage": [
+          "Eukaryota",
+          "Viridiplantae",
+          "Streptophyta",
+          "Embryophyta",
+          "Tracheophyta",
+          "Spermatophyta",
+          "Magnoliopsida",
+          "eudicotyledons",
+          "Gunneridae",
+          "Pentapetalae",
+          "rosids",
+          "malvids",
+          "Brassicales",
+          "Brassicaceae",
+          "Camelineae",
+          "Arabidopsis"
+        ]
+      },
+      "proteinExistence": "2: Evidence at transcript level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "Probable apyrase 7"
+          },
+          "shortNames": [
+            {
+              "value": "AtAPY7"
+            }
+          ],
+          "ecNumbers": [
+            {
+              "value": "3.6.1.5"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "ATP-diphosphatase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "ATP-diphosphohydrolase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Adenosine diphosphatase"
+            },
+            "shortNames": [
+              {
+                "value": "ADPase"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "value": "NTPDase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Nucleoside triphosphate diphosphohydrolase 7"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "APY7"
+          },
+          "orderedLocusNames": [
+            {
+              "value": "At4g19180"
+            }
+          ],
+          "orfNames": [
+            {
+              "value": "T18B16.150"
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "texts": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "Reference",
+                  "id": "Ref.1"
+                }
+              ],
+              "value": "Catalyzes the hydrolysis of phosphoanhydride bonds of nucleoside tri- and di-phosphates (By similarity). Involved in the regulation of pollen and anther development"
+            }
+          ],
+          "commentType": "FUNCTION"
+        }
+      ],
+      "sequence": {
+        "length": 740
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI000034F0B7"
+      }
+    },
+    {
+      "entryType": "UniProtKB unreviewed (TrEMBL)",
+      "primaryAccession": "A0A140VJC8",
+      "uniProtkbId": "A0A140VJC8_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "evidences": [
+          {
+            "evidenceCode": "ECO:0000313",
+            "source": "EMBL",
+            "id": "AEE60915.1"
+          }
+        ],
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "2: Evidence at transcript level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "RuleBase",
+                "id": "RU367156"
+              }
+            ],
+            "value": "Amyloid-beta A4 protein"
+          }
+        }
+      },
+      "comments": [
+        {
+          "texts": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "RuleBase",
+                  "id": "RU367156"
+                }
+              ],
+              "value": "Functions as a cell surface receptor and performs physiological functions on the surface of neurons relevant to neurite growth, neuronal adhesion and axonogenesis"
+            }
+          ],
+          "commentType": "FUNCTION"
+        },
+        {
+          "texts": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00002651"
+                }
+              ],
+              "value": "The gamma-CTF peptides as well as the caspase-cleaved peptides, including C31, are potent enhancers of neuronal apoptosis"
+            }
+          ],
+          "commentType": "FUNCTION"
+        }
+      ],
+      "sequence": {
+        "length": 770
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI000002DB1C"
+      }
+    }
+  ]
+}

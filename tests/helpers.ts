@@ -143,18 +143,6 @@ export function requestedUrls(fetchStub: ReturnType<typeof routeUpstream>): URL[
 }
 
 /**
- * A 200 that the platform reached by following a redirect — how `fetch` hands
- * back `/uniprotkb/Q13140.fasta` after UniProt's 303 to the merge target.
- * `Response` cannot be constructed with `redirected`/`url`, so they are set here.
- */
-export function redirectedResponse(finalUrl: string, body: string): Response {
-  const response = new Response(body, { status: 200, headers: { 'content-type': 'text/plain' } });
-  Object.defineProperty(response, 'url', { value: finalUrl });
-  Object.defineProperty(response, 'redirected', { value: true });
-  return response;
-}
-
-/**
  * Inactive UniProtKB stubs as `rest.uniprot.org` returned them (release 2026_03,
  * captured 2026-10-12): the search/entry JSON for a merged, a demerged, and a
  * deleted accession, and a deleted ID-mapping target as
@@ -1047,4 +1035,41 @@ export const RAW_SEARCH_FACETS = [
 export function required<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`Expected the definition to declare ${what}.`);
   return value;
+}
+
+/**
+ * Inactive taxonomy stubs and the successor of the merged one, as rest.uniprot.org
+ * returned them (captured 2026-12-03). `/taxonomy/12?format=json` answers 303 to
+ * `mergedLocation` — no `format=json` on the hop — with the merged stub as its body;
+ * `/taxonomy/3?format=json` answers 200 with the deleted stub. A taxonomy search
+ * projected with `fields` returns a stub as its `taxonId` alone (`projected`). The
+ * successor drops `links` and `statistics`, and all but its last two lineage nodes.
+ */
+export const INACTIVE_TAXA = {
+  merged: { taxonId: 12, inactiveReason: { inactiveReasonType: 'MERGED', mergedTo: 74109 } },
+  mergedLocation: '/taxonomy/74109?from=12',
+  deleted: { taxonId: 3, inactiveReason: { inactiveReasonType: 'DELETED', mergedTo: 0 } },
+  projected: { taxonId: 12 },
+  successor: {
+    scientificName: 'Photobacterium profundum',
+    taxonId: 74109,
+    mnemonic: '9GAMM',
+    parent: { scientificName: 'Photobacterium', taxonId: 657 },
+    rank: 'species',
+    hidden: true,
+    active: true,
+    otherNames: ['Photobacterium profundum Nogi et al. 1998', 'Photobacterium sp. DSJ4'],
+    lineage: [
+      { scientificName: 'Vibrionaceae', taxonId: 641, rank: 'family', hidden: false },
+      { scientificName: 'Photobacterium', taxonId: 657, rank: 'genus', hidden: false },
+    ],
+  },
+} as const;
+
+/** A 303 as rest.uniprot.org sends one for a merged taxon: a relative `Location` and the stub as its body. */
+export function upstreamRedirect(location: string, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 303,
+    headers: { location, 'content-type': 'application/json' },
+  });
 }

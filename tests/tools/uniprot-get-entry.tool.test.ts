@@ -24,11 +24,16 @@ import { getServerConfig } from '@/config/server-config.js';
 import type { Entry } from '@/services/uniprot/types.js';
 import { ACCESSION_MESSAGE } from '@/services/uniprot/types.js';
 import biophysicochemicalRows from '../fixtures/biophysicochemical.json' with { type: 'json' };
+import entryAuditRows from '../fixtures/entry-audit.json' with { type: 'json' };
+import evidenceForms from '../fixtures/evidence-forms.json' with { type: 'json' };
+import featureEvidence from '../fixtures/feature-evidence.json' with { type: 'json' };
+import markdownShapedRows from '../fixtures/markdown-shaped-text.json' with { type: 'json' };
 import p00533Mutagenesis from '../fixtures/p00533-mutagenesis.json' with { type: 'json' };
 import p00533Sections from '../fixtures/p00533-sections.json' with { type: 'json' };
 import p00918 from '../fixtures/p00918-xrefs.json' with { type: 'json' };
 import p04637Sections from '../fixtures/p04637-sections.json' with { type: 'json' };
 import p07477Default from '../fixtures/p07477-default.json' with { type: 'json' };
+import directionRows from '../fixtures/physiological-directions.json' with { type: 'json' };
 import qualifiedComments from '../fixtures/qualified-comments.json' with { type: 'json' };
 import sectionRows from '../fixtures/section-rows.json' with { type: 'json' };
 import {
@@ -48,6 +53,8 @@ import {
   TWO_TEXT_BIOPHYSICOCHEMICAL_ROW,
   upstreamResponse,
 } from '../helpers.js';
+import { markupIn, readBack, renderHtml } from '../markdown-read-back.js';
+import { RELEASE_2026_04, released } from '../release-headers.js';
 
 const getEntriesMock = vi.fn();
 
@@ -1711,21 +1718,21 @@ describe('getEntry full curated records (real service, through runToolContract)'
         '**Organism:** Homo sapiens (Human) "HUMAN" [taxon 9606]',
         '**Genes:** PAH',
         '**Function:**',
-        '- Catalyzes the hydroxylation of L-phenylalanine to L-tyrosine (PubMed:18460651, PubMed:18835579)',
+        '- Catalyzes the hydroxylation of L-phenylalanine to L-tyrosine (ECO:0000269|PubMed:18460651, ECO:0000269|PubMed:18835579)',
         '**Catalytic activity:**',
-        `- ${RAW_ENTRIES.pah.comments[1].reaction.name} (RHEA:20273) [EC 1.14.16.1] (PubMed:18460651)`,
+        `- ${RAW_ENTRIES.pah.comments[1].reaction.name} (RHEA:20273) [EC 1.14.16.1] (ECO:0000269|PubMed:18460651)`,
         '**Cofactors:**',
-        '- Fe(2+) (CHEBI:29033) (UniProtKB:P04176)',
+        '- Fe(2+) (CHEBI:29033) (ECO:0000250|UniProtKB:P04176)',
         '**Disease:**',
-        `- Phenylalanine hydroxylase deficiency (PAH deficiency) [OMIM:261600] [DI-02159]: ${RAW_ENTRIES.pah.comments[3].disease.description}`,
+        `- Phenylalanine hydroxylase deficiency (PAH deficiency) [OMIM:261600] [DI-02159]: ${RAW_ENTRIES.pah.comments[3].disease.description} (ECO:0000269|PubMed:10200057)`,
         '**Variants:** 3 natural variant(s)',
-        '- 16 S→P [VAR_000869]: in PAH deficiency; severe; uncertain significance; dbSNP:rs62642946',
-        '- 63..64 TH→PN [VAR_000881]: in PAH deficiency; severe; abolishes phenylalanine binding',
-        '- 39 [VAR_000871]: in PAH deficiency; severe',
+        '- 16 S→P [VAR_000869]: in PAH deficiency; severe; uncertain significance; dbSNP:rs62642946 (ECO:0000269|PubMed:32668217)',
+        '- 63..64 TH→PN [VAR_000881]: in PAH deficiency; severe; abolishes phenylalanine binding (ECO:0000269|PubMed:8889590, ECO:0000269|PubMed:9634518)',
+        '- 39 [VAR_000871]: in PAH deficiency; severe (ECO:0000269|PubMed:23792259)',
         '**PTMs:** 1',
-        '- Modified residue @16: Phosphoserine; by PKA',
+        '- Modified residue @16: Phosphoserine; by PKA (ECO:0000269|PubMed:12185072)',
         '**Domains/regions:**',
-        '- Domain 36..114: ACT',
+        '- Domain 36..114: ACT (ECO:0000255|PROSITE-ProRule:PRU01007)',
         '**GO:** GO:0005829 [C] cytosol (TAS:Reactome); GO:0005506 [F] iron ion binding (IEA:InterPro)',
         '**Keywords:** 3D-structure (KW-0002) — Technical term, Allosteric enzyme (KW-0021) — Molecular function',
         '**Cross-references:**',
@@ -1741,17 +1748,17 @@ describe('getEntry full curated records (real service, through runToolContract)'
         '# Cellular tumor antigen p53 (P04637)',
         '**Genes:** TP53, P53',
         '**Subcellular location:**',
-        '- Cytoplasm (PubMed:15340061)',
-        '- Nucleus (PubMed:15340061)',
+        '- Cytoplasm (ECO:0000269|PubMed:15340061)',
+        '- Nucleus (ECO:0000269|PubMed:15340061)',
         '**Isoforms:** P04637-1 (1; synonyms p53, p53alpha) [Displayed], P04637-2 (2; synonyms I9RET, p53beta) [Described]',
         '- Esophageal cancer (ESCR) [OMIM:133239] [DI-01537]: A malignancy of the esophagus. — The disease is caused by variants affecting the gene represented in this entry',
-        '- Region 100..370: Interaction with HIPK1',
-        '- Modified residue @9: Phosphoserine; by HIPK4',
+        '- Region 100..370: Interaction with HIPK1 (ECO:0000250)',
+        '- Modified residue @9: Phosphoserine; by HIPK4 (ECO:0000269|PubMed:18022393)',
       ]),
     );
     // P08100 — a location with its membrane topology and the location's own evidence.
     expect(lines).toContain(
-      '- Photoreceptor outer segment membrane (Multi-pass membrane protein) (PubMed:25664179)',
+      '- Photoreceptor outer segment membrane (Multi-pass membrane protein) (ECO:0000269|PubMed:25664179)',
     );
     expect(contentText(result)).not.toContain('undefined');
     expect(fetchStub).toHaveBeenCalledTimes(1);
@@ -1777,8 +1784,8 @@ describe('getEntry full curated records (real service, through runToolContract)'
       expect.arrayContaining([
         '# Insulin (P01308)',
         '**PTMs:** 2',
-        '- Disulfide bond @31..96: Interchain (between B and A chains)',
-        '- Disulfide bond @95..100',
+        '- Disulfide bond @31..96: Interchain (between B and A chains) (ECO:0000269|PubMed:1433291, ECO:0007744|PDB:1AI0)',
+        '- Disulfide bond @95..100 (ECO:0000269|PubMed:1433291, ECO:0007744|PDB:1AI0)',
       ]),
     );
     const [url] = requestedUrls(fetchStub);
@@ -1912,12 +1919,12 @@ describe('getEntry feature locations (#46, real service over captured rows, thro
     ]);
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Signal 1..21',
+        '- Signal 1..21 (ECO:0000255)',
         '- Chain 22..?724 [PRO_0000014672]: Cartilage intermediate layer protein 1 C1',
         '- Chain ?725..1184 [PRO_0000014673]: Cartilage intermediate layer protein 1 C2',
         '- Chain <1..>264 [PRO_0000064301]: Catenin delta-2',
-        '- Disulfide bond @?..263',
-        '- Chain 25..? [PRO_0000314777]: Processed neural cell adhesion molecule L1-like protein',
+        '- Disulfide bond @?..263 (ECO:0000255|PROSITE-ProRule:PRU00274)',
+        '- Chain 25..? [PRO_0000314777]: Processed neural cell adhesion molecule L1-like protein (ECO:0000255)',
         '- Region 1..?: 4-alpha-glucanotransferase',
         '- Region ?..1532: Amylo-1,6-glucosidase',
       ]),
@@ -1951,10 +1958,10 @@ describe('getEntry feature locations (#46, real service over captured rows, thro
     });
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Modified residue @O00139-4:556: Phosphoserine',
-        '- Modified residue @O00139-4:573: Phosphoserine',
-        '- A2RU49-2:165 V→I [VAR_082892]: in dbSNP:4380026',
-        '- O15294-4:10 S→A: Does not affect global auto-O-GlcNAcylation.',
+        '- Modified residue @O00139-4:556: Phosphoserine (ECO:0000250|UniProtKB:P28740)',
+        '- Modified residue @O00139-4:573: Phosphoserine (ECO:0000250|UniProtKB:P28740)',
+        '- A2RU49-2:165 V→I [VAR_082892]: in dbSNP:4380026 (ECO:0000305)',
+        '- O15294-4:10 S→A: Does not affect global auto-O-GlcNAcylation. (ECO:0000269|PubMed:31527085)',
       ]),
     );
   });
@@ -1979,10 +1986,10 @@ describe('getEntry feature locations (#46, real service over captured rows, thro
     expect(entry('Q16739')?.domains?.[0]?.location).toStrictEqual({ start: 144, end: 144 });
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Transmembrane <1..21: Helical; Name=2',
-        '- Transmembrane 232..>251: Helical; Name=7',
+        '- Transmembrane <1..21: Helical; Name=2 (ECO:0000250)',
+        '- Transmembrane 232..>251: Helical; Name=7 (ECO:0000250)',
         "- Binding site 82..>155 — 3',5'-cyclic AMP (CHEBI:58165) label 1",
-        '- Motif 144: D2',
+        '- Motif 144: D2 (ECO:0000305)',
       ]),
     );
   });
@@ -2006,7 +2013,10 @@ describe('getEntry feature locations (#46, real service over captured rows, thro
       { start: 144, end: 144, endModifier: 'OUTSIDE' },
     ]);
     expect(lines).toEqual(
-      expect.arrayContaining(['- Motif ?144..144: D2', '- Motif 144..>144: D2']),
+      expect.arrayContaining([
+        '- Motif ?144..144: D2 (ECO:0000305)',
+        '- Motif 144..>144: D2 (ECO:0000305)',
+      ]),
     );
   });
 
@@ -2060,7 +2070,7 @@ describe('getEntry feature locations (#46, real service over captured rows, thro
     ]);
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Signal ?1..?21 (start modifier APPROXIMATE, end modifier APPROXIMATE)',
+        '- Signal ?1..?21 (start modifier APPROXIMATE, end modifier APPROXIMATE) (ECO:0000255)',
         '- Chain 22..?724 (end modifier APPROXIMATE) [PRO_0000014672]: Cartilage intermediate layer protein 1 C1',
       ]),
     );
@@ -2735,24 +2745,24 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
   }
 
   const P04637_CYTOPLASM_EVIDENCE = [
-    'PubMed:15340061',
-    'PubMed:17170702',
-    'PubMed:19011621',
-    'PubMed:19033443',
-    'PubMed:21597459',
-    'PubMed:22726440',
-    'PubMed:22914926',
-    'PubMed:24625977',
-    'PubMed:26634371',
+    'ECO:0000269|PubMed:15340061',
+    'ECO:0000269|PubMed:17170702',
+    'ECO:0000269|PubMed:19011621',
+    'ECO:0000269|PubMed:19033443',
+    'ECO:0000269|PubMed:21597459',
+    'ECO:0000269|PubMed:22726440',
+    'ECO:0000269|PubMed:22914926',
+    'ECO:0000269|PubMed:24625977',
+    'ECO:0000269|PubMed:26634371',
   ];
   const P04637_ZINC_EVIDENCE = [
-    'PubMed:14534297',
-    'PubMed:16793544',
-    'PubMed:17015838',
-    'PubMed:18650397',
-    'PubMed:19515728',
-    'PubMed:20142040',
-    'PubMed:20364130',
+    'ECO:0000269|PubMed:14534297',
+    'ECO:0000269|PubMed:16793544',
+    'ECO:0000269|PubMed:17015838',
+    'ECO:0000269|PubMed:18650397',
+    'ECO:0000269|PubMed:19515728',
+    'ECO:0000269|PubMed:20142040',
+    'ECO:0000269|PubMed:20364130',
   ];
 
   it('renders rows with no molecule or evidence one per line, with no label or stray marks', async () => {
@@ -2767,7 +2777,7 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
     expect(lines).toEqual(
       expect.arrayContaining([
         '**Catalytic activity:**',
-        '- Preferential cleavage: Arg-|-Xaa, Lys-|-Xaa. [EC 3.4.21.4]',
+        '- Preferential cleavage: Arg-\\|-Xaa, Lys-\\|-Xaa. [EC 3.4.21.4]',
         '**Cofactors:**',
         '- Ca(2+) (CHEBI:29108)',
         '**Subcellular location:**',
@@ -2821,10 +2831,10 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
       evidence: P04637_ZINC_EVIDENCE,
     });
     expect(entry?.comments?.[1]?.evidence).toEqual([
-      'PubMed:12810724',
-      'PubMed:22726440',
-      'PubMed:24625977',
-      'PubMed:27323408',
+      'ECO:0000269|PubMed:12810724',
+      'ECO:0000269|PubMed:22726440',
+      'ECO:0000269|PubMed:24625977',
+      'ECO:0000269|PubMed:27323408',
     ]);
     expect(entry?.comments?.[5]).toEqual({
       type: 'SUBCELLULAR LOCATION',
@@ -2836,8 +2846,8 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
       expect.arrayContaining([
         '**Subcellular location:**',
         `- Cytoplasm (${P04637_CYTOPLASM_EVIDENCE.join(', ')})`,
-        '- Nucleus, PML body (PubMed:11025664, PubMed:12810724, PubMed:36108750)',
-        '- Isoform 1: Nucleus (PubMed:23752197)',
+        '- Nucleus, PML body (ECO:0000269|PubMed:11025664, ECO:0000269|PubMed:12810724, ECO:0000269|PubMed:36108750)',
+        '- Isoform 1: Nucleus (ECO:0000269|PubMed:23752197)',
         '- Isoform 1: Cytoplasm',
         '- Isoform 9: Cytoplasm',
         '**Cofactors:**',
@@ -2861,14 +2871,17 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
       row('P04637'),
     );
     expect(out.succeeded[0]?.subcellularLocation).toEqual([
-      { location: 'Nucleus', evidence: ['PubMed:23752197'], molecule: 'Isoform 1' },
+      { location: 'Nucleus', evidence: ['ECO:0000269|PubMed:23752197'], molecule: 'Isoform 1' },
       { location: 'Cytoplasm', molecule: 'Isoform 1' },
     ]);
     expect(out.totalCount).toBe(19);
     expect(out.nextOffset).toBe(8);
     expect(text).toContain('**Window:** `subcellularLocation` items 7–8 (section_offset 6)');
     expect(lines).toEqual(
-      expect.arrayContaining(['- Isoform 1: Nucleus (PubMed:23752197)', '- Isoform 1: Cytoplasm']),
+      expect.arrayContaining([
+        '- Isoform 1: Nucleus (ECO:0000269|PubMed:23752197)',
+        '- Isoform 1: Cytoplasm',
+      ]),
     );
     expect(text).not.toContain(P04637_CYTOPLASM_EVIDENCE.join(', '));
   });
@@ -2889,17 +2902,24 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
     expect(reactions.find((r) => r.rheaId === 'RHEA:36139')).toEqual({
       name: '(E)-hexadec-2-enoate + ATP + CoA = (2E)-hexadecenoyl-CoA + AMP + diphosphate',
       rheaId: 'RHEA:36139',
-      evidence: ['PubMed:24269233'],
+      evidence: ['ECO:0000269|PubMed:24269233'],
+      physiologicalDirections: [
+        {
+          direction: 'left-to-right',
+          rheaId: 'RHEA:36140',
+          evidence: ['ECO:0000305|PubMed:24269233'],
+        },
+      ],
     });
 
     expect(lines).toEqual(
       expect.arrayContaining([
         '**Function:**',
-        '- Isoform 2: Exhibits long-chain fatty acids (LCFA) transport activity but lacks acyl CoA synthetase towards very long-chain fatty acids (PubMed:21768100)',
+        '- Isoform 2: Exhibits long-chain fatty acids (LCFA) transport activity but lacks acyl CoA synthetase towards very long-chain fatty acids (ECO:0000269|PubMed:21768100)',
         '**Catalytic activity:**',
-        '- Isoform 2: a fatty acid(in) = a fatty acid(out) (RHEA:38879) (PubMed:21768100)',
-        '- Isoform 1: a long-chain fatty acid + ATP + CoA = a long-chain fatty acyl-CoA + AMP + diphosphate (RHEA:15421) [EC 6.2.1.3] (PubMed:10198260, PubMed:10749848, PubMed:11980911, PubMed:22022213, PubMed:20530735)',
-        '- (E)-hexadec-2-enoate + ATP + CoA = (2E)-hexadecenoyl-CoA + AMP + diphosphate (RHEA:36139) (PubMed:24269233)',
+        '- Isoform 2: a fatty acid(in) = a fatty acid(out) (RHEA:38879) (ECO:0000269|PubMed:21768100); physiological direction right-to-left (RHEA:38881) (ECO:0000305|PubMed:21768100)',
+        '- Isoform 1: a long-chain fatty acid + ATP + CoA = a long-chain fatty acyl-CoA + AMP + diphosphate (RHEA:15421) [EC 6.2.1.3] (ECO:0000269|PubMed:10198260, ECO:0000269|PubMed:10749848, ECO:0000269|PubMed:11980911, ECO:0000269|PubMed:22022213, ECO:0000305|PubMed:20530735); physiological direction left-to-right (RHEA:15422) (ECO:0000305|PubMed:10198260, ECO:0000305|PubMed:10749848, ECO:0000305|PubMed:11980911, ECO:0000305|PubMed:20530735, ECO:0000305|PubMed:22022213)',
+        '- (E)-hexadec-2-enoate + ATP + CoA = (2E)-hexadecenoyl-CoA + AMP + diphosphate (RHEA:36139) (ECO:0000269|PubMed:24269233); physiological direction left-to-right (RHEA:36140) (ECO:0000305|PubMed:24269233)',
       ]),
     );
     // 13 reactions and 1 FUNCTION text are about Isoform 1.
@@ -2946,35 +2966,93 @@ describe('getEntry molecule, row evidence, and comment notes (#45, real service,
       '8987974',
       '9398308',
       '9865942',
-    ].map((id) => `PubMed:${id}`);
+    ].map((id) => `ECO:0000269|PubMed:${id}`);
     expect(ca2?.cofactors?.[0]?.evidence).toEqual(zincEvidence);
     expect(ca2?.comments).toEqual([
       {
         type: 'COFACTOR',
         value:
           'Zinc. Can also use cobalt(II) with lower efficiency, but not copper(II), nickel(II) and manganese(II).',
-        evidence: ['PubMed:19583303'],
+        evidence: ['ECO:0000269|PubMed:19583303'],
       },
     ]);
     expect(hk1?.catalyticActivity?.[1]).toEqual({
       name: 'D-fructose + ATP = D-fructose 6-phosphate + ADP + H(+)',
       ecNumber: '2.7.1.1',
       rheaId: 'RHEA:16125',
-      evidence: ['UniProtKB:P05708'],
+      evidence: ['ECO:0000250|UniProtKB:P05708'],
+      physiologicalDirections: [
+        {
+          direction: 'left-to-right',
+          rheaId: 'RHEA:16126',
+          evidence: ['ECO:0000250|UniProtKB:P05708'],
+        },
+      ],
     });
 
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Involved in oxygen transport from the lung to the various peripheral tissues (PubMed:28066926)',
+        '- Involved in oxygen transport from the lung to the various peripheral tissues (ECO:0000269|PubMed:28066926)',
         '- LVV-hemorphin-7 potentiates the activity of bradykinin, causing a decrease in blood pressure',
         '- Spinorphin: Functions as an endogenous inhibitor of enkephalin-degrading enzymes such as DPP3, and as a selective antagonist of the P2RX3 receptor which is involved in pain signaling, these properties implicate it as a regulator of pain and inflammation',
-        '- Complement factor B Bb: Mg(2+) (CHEBI:18420) (PubMed:15068800, PubMed:19503103, PubMed:19574954, PubMed:21205667, PubMed:3638964)',
-        '- Complement factor B Bb: Mn(2+) (CHEBI:29035) (PubMed:15016353)',
+        '- Complement factor B Bb: Mg(2+) (CHEBI:18420) (ECO:0000269|PubMed:15068800, ECO:0000269|PubMed:19503103, ECO:0000269|PubMed:19574954, ECO:0000269|PubMed:21205667, ECO:0000269|PubMed:3638964)',
+        '- Complement factor B Bb: Mn(2+) (CHEBI:29035) (ECO:0000269|PubMed:15016353)',
         `- Zn(2+) (CHEBI:29105) (${zincEvidence.join(', ')})`,
-        '- Co(2+) (CHEBI:48828) (PubMed:19583303)',
-        '- COFACTOR: Zinc. Can also use cobalt(II) with lower efficiency, but not copper(II), nickel(II) and manganese(II). (PubMed:19583303)',
-        '- a D-hexose + ATP = a D-hexose 6-phosphate + ADP + H(+) (RHEA:22740) [EC 2.7.1.1] (PubMed:1637300, PubMed:27374331)',
-        '- D-fructose + ATP = D-fructose 6-phosphate + ADP + H(+) (RHEA:16125) [EC 2.7.1.1] (UniProtKB:P05708)',
+        '- Co(2+) (CHEBI:48828) (ECO:0000269|PubMed:19583303)',
+        '- COFACTOR: Zinc. Can also use cobalt(II) with lower efficiency, but not copper(II), nickel(II) and manganese(II). (ECO:0000269|PubMed:19583303)',
+        '- a D-hexose + ATP = a D-hexose 6-phosphate + ADP + H(+) (RHEA:22740) [EC 2.7.1.1] (ECO:0000269|PubMed:1637300, ECO:0000269|PubMed:27374331); physiological direction left-to-right (RHEA:22741) (ECO:0000269|PubMed:1637300, ECO:0000269|PubMed:27374331)',
+        '- D-fructose + ATP = D-fructose 6-phosphate + ADP + H(+) (RHEA:16125) [EC 2.7.1.1] (ECO:0000250|UniProtKB:P05708); physiological direction left-to-right (RHEA:16126) (ECO:0000250|UniProtKB:P05708)',
+      ]),
+    );
+  });
+});
+
+/**
+ * Evidence in UniProt's flat-file form (#51) over `evidence-forms.json`, FUNCTION rows captured
+ * from rest.uniprot.org. The forms are tabled in the service test; this proves they reach both
+ * surfaces as UniProt's notation, unaltered.
+ */
+describe('getEntry evidence in UniProt flat-file form (#51, real service over captured rows, through runToolContract)', () => {
+  const row = (accession: string) =>
+    required(
+      evidenceForms.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+
+  it('returns each evidence as <code>|<source>:<id>, or the bare code, on both surfaces', async () => {
+    const [hk1Row, apy7Row] = [row('P19367'), row('F4JSH1')];
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search'
+          ? upstreamResponse(200, { results: [hk1Row, apy7Row] })
+          : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+
+    const result = await runToolContract(getEntry, { accessions: ['P19367', 'F4JSH1'] });
+
+    expect(result.isError).toBeFalsy();
+    const out = result.structuredContent as { succeeded: Entry[] };
+    const hk1Evidence = [
+      'ECO:0000250|UniProtKB:P05708',
+      'ECO:0000269|PubMed:1637300',
+      'ECO:0000269|PubMed:25316723',
+      'ECO:0000269|PubMed:27374331',
+    ];
+    const apy7Evidence = ['ECO:0000250', 'ECO:0000269|Reference:Ref.1'];
+    expect(out.succeeded.map((e) => e.function?.map((f) => f.evidence))).toEqual([
+      [hk1Evidence],
+      [apy7Evidence],
+    ]);
+
+    const hk1Text = required(hk1Row.comments[0]?.texts[0], 'the P19367 FUNCTION text').value;
+    const apy7Text = required(apy7Row.comments[0]?.texts[0], 'the F4JSH1 FUNCTION text').value;
+    expect(contentText(result).split('\n')).toEqual(
+      expect.arrayContaining([
+        `- ${hk1Text} (${hk1Evidence.join(', ')})`,
+        `- ${apy7Text} (${apy7Evidence.join(', ')})`,
       ]),
     );
   });
@@ -3007,7 +3085,7 @@ describe('getEntry location orientation, alternative-products notes, and isoform
       location: 'Cell membrane',
       topology: 'Peripheral membrane protein',
       orientation: 'Cytoplasmic side',
-      evidence: ['PubMed:26997484'],
+      evidence: ['ECO:0000269|PubMed:26997484'],
     });
     expect(pex?.comments?.at(-1)).toEqual({
       type: 'ALTERNATIVE PRODUCTS',
@@ -3023,8 +3101,8 @@ describe('getEntry location orientation, alternative-products notes, and isoform
     const lines = contentText(result).split('\n');
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Cell membrane (Peripheral membrane protein; Cytoplasmic side) (PubMed:26997484)',
-        '- Cytoplasm, P-body (PubMed:23164465)',
+        '- Cell membrane (Peripheral membrane protein; Cytoplasmic side) (ECO:0000269|PubMed:26997484)',
+        '- Cytoplasm, P-body (ECO:0000269|PubMed:23164465)',
         '- ALTERNATIVE PRODUCTS: Additional isoforms seem to exist.',
         '**Isoforms:** B3KU38-1 (IQCJ-SCHIP1-1) [Displayed], B3KU38-2 (IQCJ-SCHIP1-2) [Described], P0DPB3-1 (SCHIP1-1; synonyms SCHIP-1, SCHIP-1a) [External], P0DPB3-2 (SCHIP1-2; synonyms SCHIP-1-D241/253) [External], P0DPB3-3 (SCHIP1-3; synonyms SCHIP-1-D22/253) [External], P0DPB3-4 (SCHIP1-4) [External], Q1A5X6-1 (IQCJ-1) [External], Q1A5X6-2 (IQCJ-2) [External], Q1A5X6-3 (IQCJ-3) [External]',
       ]),
@@ -3045,7 +3123,7 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
       `the ${accession} fixture row`,
     );
   const IDENTITY_FIELDS =
-    'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence';
+    'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence,version,sequence_version,date_modified,date_sequence_modified,date_created';
   const HEADER = '**Biophysicochemical properties:**';
 
   type Out = {
@@ -3101,17 +3179,20 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
       [82, 'mM', 'H(2)CO(3)'],
       [2.9, 'mM', '4-nitrophenyl acetate'],
     ]);
-    expect(only?.michaelisConstants?.[0]?.evidence).toEqual(['PubMed:4994926', 'PubMed:7761440']);
+    expect(only?.michaelisConstants?.[0]?.evidence).toEqual([
+      'ECO:0000269|PubMed:4994926',
+      'ECO:0000269|PubMed:7761440',
+    ]);
     expect(only?.phDependence?.[0]?.evidence).toHaveLength(5);
 
     expect(block(lines)).toEqual([
       HEADER,
-      '- KM=9.3 mM for CO(2) (PubMed:4994926, PubMed:7761440)',
-      '- KM=11 mM for CO(2) (PubMed:1909891)',
-      '- KM=8.2 mM for CO(2) (PubMed:9398308)',
-      '- KM=82 mM for H(2)CO(3) (PubMed:8262987)',
-      '- KM=2.9 mM for 4-nitrophenyl acetate (PubMed:10550681)',
-      '- pH dependence: Optimum pH is 6-8. (PubMed:15667203, PubMed:17330962, PubMed:18942852, PubMed:8262987, PubMed:9398308)',
+      '- KM=9.3 mM for CO(2) (ECO:0000269|PubMed:4994926, ECO:0000269|PubMed:7761440)',
+      '- KM=11 mM for CO(2) (ECO:0000269|PubMed:1909891)',
+      '- KM=8.2 mM for CO(2) (ECO:0000269|PubMed:9398308)',
+      '- KM=82 mM for H(2)CO(3) (ECO:0000269|PubMed:8262987)',
+      '- KM=2.9 mM for 4-nitrophenyl acetate (ECO:0000269|PubMed:10550681)',
+      '- pH dependence: Optimum pH is 6-8. (ECO:0000269|PubMed:15667203, ECO:0000269|PubMed:17330962, ECO:0000269|PubMed:18942852, ECO:0000269|PubMed:8262987, ECO:0000269|PubMed:9398308)',
     ]);
     expect(text).not.toContain('undefined');
   });
@@ -3126,15 +3207,15 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
     expect(out.kind).toBe('full');
     expect(out.succeeded[0]?.biophysicochemical?.[0]?.absorption).toEqual({
       maxNm: 280,
-      evidence: ['PubMed:17259315'],
+      evidence: ['ECO:0000269|PubMed:17259315'],
     });
     expect(block(lines)).toEqual([
       HEADER,
-      '- KM=70 uM for (R)-citramalyl-CoA (PubMed:17259315)',
+      '- KM=70 uM for (R)-citramalyl-CoA (ECO:0000269|PubMed:17259315)',
       '- Kinetics note: kcat is 1.7 sec(-1) for lyase activity with (R)-citramalyl-CoA as substrate.',
-      '- pH dependence: Optimum pH is 7 (at 55 degrees Celsius). (PubMed:17259315)',
-      '- Temperature dependence: Optimum temperature is 55 degrees Celsius. (PubMed:17259315)',
-      '- Absorption: Abs(max)=280 nm (PubMed:17259315)',
+      '- pH dependence: Optimum pH is 7 (at 55 degrees Celsius). (ECO:0000269|PubMed:17259315)',
+      '- Temperature dependence: Optimum temperature is 55 degrees Celsius. (ECO:0000269|PubMed:17259315)',
+      '- Absorption: Abs(max)=280 nm (ECO:0000269|PubMed:17259315)',
     ]);
   });
 
@@ -3153,16 +3234,20 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
         velocity: 1.4,
         unit: 'nmol/min/mg',
         enzyme: 'enzyme for hexadecanoyl-CoA (palmitoyl-CoA) synthesis',
-        evidence: ['PubMed:11980911'],
+        evidence: ['ECO:0000269|PubMed:11980911'],
       },
     ]);
     expect(tmx3?.biophysicochemical).toEqual([
-      { redoxPotential: [{ value: 'E(0) is -157 mV.', evidence: ['PubMed:15623505'] }] },
+      {
+        redoxPotential: [{ value: 'E(0) is -157 mV.', evidence: ['ECO:0000269|PubMed:15623505'] }],
+      },
     ]);
     expect(lhca2?.biophysicochemical).toEqual([
       {
         absorption: { maxNm: 695, approximate: true },
-        absorptionNote: [{ value: 'Emission maxima at 702 nm.', evidence: ['PubMed:11553743'] }],
+        absorptionNote: [
+          { value: 'Emission maxima at 702 nm.', evidence: ['ECO:0000269|PubMed:11553743'] },
+        ],
       },
     ]);
 
@@ -3171,17 +3256,17 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
     const lhca2At = lines.findIndex((line) => line.endsWith('(Q9SYW8)'));
     expect(block(lines, fatp2At)).toEqual([
       HEADER,
-      '- KM=12 uM for hexadecanoate (palmitate) (PubMed:11980911)',
-      '- Vmax=1.4 nmol/min/mg enzyme for hexadecanoyl-CoA (palmitoyl-CoA) synthesis (PubMed:11980911)',
+      '- KM=12 uM for hexadecanoate (palmitate) (ECO:0000269|PubMed:11980911)',
+      '- Vmax=1.4 nmol/min/mg enzyme for hexadecanoyl-CoA (palmitoyl-CoA) synthesis (ECO:0000269|PubMed:11980911)',
     ]);
     expect(block(lines, tmx3At)).toEqual([
       HEADER,
-      '- Redox potential: E(0) is -157 mV. (PubMed:15623505)',
+      '- Redox potential: E(0) is -157 mV. (ECO:0000269|PubMed:15623505)',
     ]);
     expect(block(lines, lhca2At)).toEqual([
       HEADER,
       '- Absorption: Abs(max)=695 nm (approximate)',
-      '- Absorption note: Emission maxima at 702 nm. (PubMed:11553743)',
+      '- Absorption note: Emission maxima at 702 nm. (ECO:0000269|PubMed:11553743)',
     ]);
   });
 
@@ -3204,38 +3289,38 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
     ).toEqual([
       [
         ['kcat is 1.7 sec(-1) for lyase activity with (R)-citramalyl-CoA as substrate.', undefined],
-        ['kcat is 390 sec(-1) for NAD(+).', ['PubMed:7852410']],
+        ['kcat is 390 sec(-1) for NAD(+).', ['ECO:0000269|PubMed:7852410']],
       ],
       [
-        ['Optimum pH is 6.5.', ['PubMed:6246102']],
-        ['Optimum pH is 7 (at 55 degrees Celsius).', ['PubMed:17259315']],
+        ['Optimum pH is 6.5.', ['ECO:0000269|PubMed:6246102']],
+        ['Optimum pH is 7 (at 55 degrees Celsius).', ['ECO:0000269|PubMed:17259315']],
       ],
       [
-        ['Thermostable.', ['PubMed:37708259']],
-        ['Optimum temperature is 45 degrees Celsius.', ['PubMed:29326945']],
+        ['Thermostable.', ['ECO:0000269|PubMed:37708259']],
+        ['Optimum temperature is 45 degrees Celsius.', ['ECO:0000269|PubMed:29326945']],
       ],
       [
-        ['E(0) is -157 mV.', ['PubMed:15623505']],
-        ['E is 0 +/- 10 mV for 2Fe-2S at pH 7.5.', ['PubMed:19580816']],
+        ['E(0) is -157 mV.', ['ECO:0000269|PubMed:15623505']],
+        ['E is 0 +/- 10 mV for 2Fe-2S at pH 7.5.', ['ECO:0000269|PubMed:19580816']],
       ],
       [
-        ['Emission maxima at 702 nm.', ['PubMed:11553743']],
-        ['Shoulder at 335 nm (at pH 7.5 and 30 degrees Celsius).', ['PubMed:22547782']],
+        ['Emission maxima at 702 nm.', ['ECO:0000269|PubMed:11553743']],
+        ['Shoulder at 335 nm (at pH 7.5 and 30 degrees Celsius).', ['ECO:0000269|PubMed:22547782']],
       ],
     ]);
     expect(block(lines)).toEqual([
       HEADER,
       '- Kinetics note: kcat is 1.7 sec(-1) for lyase activity with (R)-citramalyl-CoA as substrate.',
-      '- Kinetics note: kcat is 390 sec(-1) for NAD(+). (PubMed:7852410)',
-      '- pH dependence: Optimum pH is 6.5. (PubMed:6246102)',
-      '- pH dependence: Optimum pH is 7 (at 55 degrees Celsius). (PubMed:17259315)',
-      '- Temperature dependence: Thermostable. (PubMed:37708259)',
-      '- Temperature dependence: Optimum temperature is 45 degrees Celsius. (PubMed:29326945)',
-      '- Redox potential: E(0) is -157 mV. (PubMed:15623505)',
-      '- Redox potential: E is 0 +/- 10 mV for 2Fe-2S at pH 7.5. (PubMed:19580816)',
+      '- Kinetics note: kcat is 390 sec(-1) for NAD(+). (ECO:0000269|PubMed:7852410)',
+      '- pH dependence: Optimum pH is 6.5. (ECO:0000269|PubMed:6246102)',
+      '- pH dependence: Optimum pH is 7 (at 55 degrees Celsius). (ECO:0000269|PubMed:17259315)',
+      '- Temperature dependence: Thermostable. (ECO:0000269|PubMed:37708259)',
+      '- Temperature dependence: Optimum temperature is 45 degrees Celsius. (ECO:0000269|PubMed:29326945)',
+      '- Redox potential: E(0) is -157 mV. (ECO:0000269|PubMed:15623505)',
+      '- Redox potential: E is 0 +/- 10 mV for 2Fe-2S at pH 7.5. (ECO:0000269|PubMed:19580816)',
       '- Absorption: Abs(max)=695 nm (approximate)',
-      '- Absorption note: Emission maxima at 702 nm. (PubMed:11553743)',
-      '- Absorption note: Shoulder at 335 nm (at pH 7.5 and 30 degrees Celsius). (PubMed:22547782)',
+      '- Absorption note: Emission maxima at 702 nm. (ECO:0000269|PubMed:11553743)',
+      '- Absorption note: Shoulder at 335 nm (at pH 7.5 and 30 degrees Celsius). (ECO:0000269|PubMed:22547782)',
     ]);
   });
 
@@ -3252,11 +3337,11 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
     ]);
     expect(block(lines)).toEqual([
       HEADER,
-      "- Isoform PDE4B2: KM=15 uM for 3',5'-cyclic AMP (PubMed:8392015)",
-      "- Isoform PDE4B2: KM=2.6 uM for 3',5'-cyclic AMP (PubMed:8392015)",
-      "- Isoform PDE4B1: KM=2 uM for 3',5'-cyclic AMP (PubMed:8392015)",
-      "- Isoform PDE4B3: KM=1.5 uM for 3',5'-cyclic AMP (PubMed:8392015)",
-      "- Isoform PDE4B5: KM=5.8 uM for 3',5'-cyclic AMP (PubMed:17519386)",
+      "- Isoform PDE4B2: KM=15 uM for 3',5'-cyclic AMP (ECO:0000269|PubMed:8392015)",
+      "- Isoform PDE4B2: KM=2.6 uM for 3',5'-cyclic AMP (ECO:0000269|PubMed:8392015)",
+      "- Isoform PDE4B1: KM=2 uM for 3',5'-cyclic AMP (ECO:0000269|PubMed:8392015)",
+      "- Isoform PDE4B3: KM=1.5 uM for 3',5'-cyclic AMP (ECO:0000269|PubMed:8392015)",
+      "- Isoform PDE4B5: KM=5.8 uM for 3',5'-cyclic AMP (ECO:0000269|PubMed:17519386)",
     ]);
   });
 
@@ -3275,8 +3360,18 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
       {
         molecule: 'Isoform 1',
         michaelisConstants: [
-          { constant: 41, unit: 'nM', substrate: 'adenosine', evidence: ['PubMed:8577746'] },
-          { constant: 0.13, unit: 'uM', substrate: 'ATP', evidence: ['PubMed:9070863'] },
+          {
+            constant: 41,
+            unit: 'nM',
+            substrate: 'adenosine',
+            evidence: ['ECO:0000269|PubMed:8577746'],
+          },
+          {
+            constant: 0.13,
+            unit: 'uM',
+            substrate: 'ATP',
+            evidence: ['ECO:0000269|PubMed:9070863'],
+          },
         ],
       },
     ]);
@@ -3286,8 +3381,8 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
     expect(text).toContain('**Window:** `biophysicochemical` items 2–2 (section_offset 1)');
     expect(block(lines)).toEqual([
       HEADER,
-      '- Isoform 1: KM=41 nM for adenosine (PubMed:8577746)',
-      '- Isoform 1: KM=0.13 uM for ATP (PubMed:9070863)',
+      '- Isoform 1: KM=41 nM for adenosine (ECO:0000269|PubMed:8577746)',
+      '- Isoform 1: KM=0.13 uM for ATP (ECO:0000269|PubMed:9070863)',
     ]);
     expect(text).not.toContain('Optimum pH is 6.5.');
   });
@@ -3391,10 +3486,10 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
     expect(rows.filter((line) => line.startsWith('- KM='))).toHaveLength(39);
     expect(rows.filter((line) => line.startsWith('- Vmax='))).toHaveLength(38);
     expect(rows).toContain(
-      '- Vmax=0.03 nmol/min/ug enzyme with CPT-11 as substrate (PubMed:16223870, PubMed:9490062, PubMed:9799112)',
+      '- Vmax=0.03 nmol/min/ug enzyme with CPT-11 as substrate (ECO:0000269|PubMed:16223870, ECO:0000269|PubMed:9490062, ECO:0000269|PubMed:9799112)',
     );
     expect(rows.at(-1)).toBe(
-      '- pH dependence: Optimum pH is 8.0 with tributylglycerol as substrate, and 8.2 with retinyl palmitate as substrate. Active from pH 4.5-9.5 with retinyl palmitate as substrate. (PubMed:16223870, PubMed:9490062, PubMed:9799112)',
+      '- pH dependence: Optimum pH is 8.0 with tributylglycerol as substrate, and 8.2 with retinyl palmitate as substrate. Active from pH 4.5-9.5 with retinyl palmitate as substrate. (ECO:0000269|PubMed:16223870, ECO:0000269|PubMed:9490062, ECO:0000269|PubMed:9799112)',
     );
   });
 
@@ -3430,7 +3525,7 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
         molecule: 'Isoform 2',
         michaelisConstants: [{ constant: 1.97e-8, unit: 'M', substrate: 'X' }],
         maximumVelocities: [{ velocity: 0, unit: 'umol/min/mg', enzyme: 'enzyme toward X' }],
-        absorption: { evidence: ['PubMed:3'] },
+        absorption: { evidence: ['ECO:0000269|PubMed:3'] },
         absorptionNote: [{ value: 'Broad band.' }],
       },
       {
@@ -3442,7 +3537,7 @@ describe('getEntry biophysicochemical properties (#47, real service over capture
       HEADER,
       '- Isoform 2: KM=1.97e-8 M for X',
       '- Isoform 2: Vmax=0 umol/min/mg enzyme toward X',
-      '- Isoform 2: Absorption (PubMed:3)',
+      '- Isoform 2: Absorption (ECO:0000269|PubMed:3)',
       '- Isoform 2: Absorption note: Broad band.',
       '- Temperature dependence: Thermostable.',
       '- Absorption note: Note only.',
@@ -3462,7 +3557,7 @@ describe('getEntry return fields (#34, real service, through runToolContract)', 
     notice?: string;
   };
   const IDENTITY_FIELDS =
-    'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence';
+    'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence,version,sequence_version,date_modified,date_sequence_modified,date_created';
   const p07477 = required(p07477Default.results[0], 'the P07477 fixture row');
   const trypsinRow = (extra: object) => ({
     ...activeRawEntry('P07477', 'TRY1_HUMAN', 247),
@@ -3533,10 +3628,17 @@ describe('getEntry return fields (#34, real service, through runToolContract)', 
 
     expect(sentFields(fetchStub).join(',')).toBe(`${IDENTITY_FIELDS},ft_dna_bind`);
     const out = result.structuredContent as Out;
+    const evidence = [
+      'ECO:0000269|PubMed:16793544',
+      'ECO:0000269|PubMed:18996393',
+      'ECO:0000269|PubMed:20364130',
+    ];
     expect(out.succeeded[0]?.domains).toEqual([
-      { type: 'DNA binding', location: { start: 102, end: 292 } },
+      { type: 'DNA binding', location: { start: 102, end: 292 }, evidence },
     ]);
-    expect(contentText(result).split('\n')).toContain('- DNA binding 102..292');
+    expect(contentText(result).split('\n')).toContain(
+      '- DNA binding 102..292 (ECO:0000269|PubMed:16793544, ECO:0000269|PubMed:18996393, ECO:0000269|PubMed:20364130)',
+    );
   });
 
   it('lists P0A7V8’s ordered-locus names among its genes', async () => {
@@ -3735,9 +3837,12 @@ describe('getEntry return fields (#34, real service, through runToolContract)', 
         location: { start: 154, end: 154 },
         original: 'Y',
         variation: 'F',
+        evidence: ['ECO:0000269|PubMed:17087724'],
       },
     ]);
-    expect(contentText(result).split('\n')).toContain('- 154 Y→F: Lack of sulfation.');
+    expect(contentText(result).split('\n')).toContain(
+      '- 154 Y→F: Lack of sulfation. (ECO:0000269|PubMed:17087724)',
+    );
   });
 
   it('matches sections case-insensitively before choosing fields: MUTAGENESIS fetches P07477’s Tyr-154 row', async () => {
@@ -3765,11 +3870,12 @@ describe('getEntry return fields (#34, real service, through runToolContract)', 
         location: { start: 154, end: 154 },
         original: 'Y',
         variation: 'F',
+        evidence: ['ECO:0000269|PubMed:17087724'],
       },
     ]);
     expect(out).not.toHaveProperty('absentSections');
     const lines = contentText(result).split('\n');
-    expect(lines).toContain('- 154 Y→F: Lack of sulfation.');
+    expect(lines).toContain('- 154 Y→F: Lack of sulfation. (ECO:0000269|PubMed:17087724)');
     expect(lines.some((line) => line.startsWith('**Absent sections:**'))).toBe(false);
   });
 
@@ -4033,10 +4139,19 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
       calcium(77),
       calcium(80),
       calcium(85),
-      { type: 'Site', description: 'Required for specificity', location: { start: 194, end: 194 } },
+      {
+        type: 'Site',
+        description: 'Required for specificity',
+        location: { start: 194, end: 194 },
+        evidence: ['ECO:0000250'],
+      },
     ]);
     expect(entry?.processing).toEqual([
-      { type: 'Signal', location: { start: 1, end: 15 } },
+      {
+        type: 'Signal',
+        location: { start: 1, end: 15 },
+        evidence: ['ECO:0000269|PubMed:2598466', 'ECO:0000269|PubMed:7945238'],
+      },
       {
         type: 'Propeptide',
         description: 'Activation peptide',
@@ -4074,9 +4189,13 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
     ]);
     expect(entry?.comments).toEqual([
       { type: 'COFACTOR', value: COFACTOR_NOTE },
-      { type: 'SUBUNIT', value: 'Interacts with SERPINA1', evidence: ['PubMed:11057674'] },
+      {
+        type: 'SUBUNIT',
+        value: 'Interacts with SERPINA1',
+        evidence: ['ECO:0000269|PubMed:11057674'],
+      },
       { type: 'PTM', value: PTM_CLEAVAGE },
-      { type: 'PTM', value: PTM_SULFATION, evidence: ['PubMed:25010489'] },
+      { type: 'PTM', value: PTM_SULFATION, evidence: ['ECO:0000269|PubMed:25010489'] },
     ]);
     expect(entry?.ensemblGenes).toEqual(['ENSG00000204983.15', 'ENSG00000274247.4']);
 
@@ -4092,18 +4211,18 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
         '- Binding site 77 — Ca(2+) (CHEBI:29108)',
         '- Binding site 80 — Ca(2+) (CHEBI:29108)',
         '- Binding site 85 — Ca(2+) (CHEBI:29108)',
-        '- Site 194: Required for specificity',
+        '- Site 194: Required for specificity (ECO:0000250)',
         '**Processing:**',
-        '- Signal 1..15',
+        '- Signal 1..15 (ECO:0000269|PubMed:2598466, ECO:0000269|PubMed:7945238)',
         '- Propeptide 16..23 [PRO_0000028197]: Activation peptide',
         '- Chain 24..247 [PRO_0000028198]: Serine protease 1',
         '- Chain 24..122 [PRO_0000313570]: Alpha-trypsin chain 1',
         '- Chain 123..247 [PRO_0000313571]: Alpha-trypsin chain 2',
         '**Comments:**',
         `- COFACTOR: ${COFACTOR_NOTE}`,
-        '- SUBUNIT: Interacts with SERPINA1 (PubMed:11057674)',
+        '- SUBUNIT: Interacts with SERPINA1 (ECO:0000269|PubMed:11057674)',
         `- PTM: ${PTM_CLEAVAGE}`,
-        `- PTM: ${PTM_SULFATION} (PubMed:25010489)`,
+        `- PTM: ${PTM_SULFATION} (ECO:0000269|PubMed:25010489)`,
         '**Ensembl genes:** `ENSG00000204983.15`, `ENSG00000274247.4`',
       ]),
     );
@@ -4125,41 +4244,61 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
         location: { start: 88, end: 88 },
         ligand: { name: 'heme b', chebiId: 'CHEBI:60344' },
         ligandPart: { name: 'Fe', chebiId: 'CHEBI:18248' },
+        evidence: ['ECO:0000255|PROSITE-ProRule:PRU00238'],
       },
     ]);
     expect(aatm?.sites?.[0]).toEqual({
       type: 'Binding site',
       location: { start: 65, end: 65 },
       ligand: { name: 'substrate' },
+      evidence: ['ECO:0000250'],
     });
     expect(aatm?.ecNumbers).toEqual(['2.6.1.1', '2.6.1.7']);
     expect(aatm?.processing).toEqual([
-      { type: 'Transit peptide', description: 'Mitochondrion', location: { start: 1, end: 29 } },
+      {
+        type: 'Transit peptide',
+        description: 'Mitochondrion',
+        location: { start: 1, end: 29 },
+        evidence: ['ECO:0000269|PubMed:4052435', 'ECO:0007744|PubMed:25944712'],
+      },
     ]);
+    // P00327's zinc sites cite 2 papers and 38 or 39 PDB structures each, every one kept.
+    const pdb = (ids: string) => ids.split(' ').map((id) => `ECO:0007744|PDB:${id}`);
+    const zincEvidence = (extra: string) => [
+      'ECO:0000269|PubMed:15299346',
+      'ECO:0000269|PubMed:178875',
+      ...pdb(
+        `1A71 1A72 1ADB 1ADC 1ADF 1ADG 1AXE 1AXG 1BTO 1HET 1HLD 1JU9 1LDE 1LDY 1MG0 1MGO 1N8K 1N92 1P1R 1QLH 1QLJ 1QV6 1QV7 1YE3 2JHG 2OHX${extra} 3BTO 3OQ6 4DWV 4DXH 4NFH 4NFS 4NG5 4XD2 5ADH 6ADH 7ADH 8ADH`,
+      ),
+    ];
     expect(adh?.sites).toEqual([
       {
         type: 'Binding site',
         location: { start: 47, end: 47 },
         ligand: { name: 'Zn(2+)', chebiId: 'CHEBI:29105', label: '1', note: 'catalytic' },
+        evidence: zincEvidence(''),
       },
       {
         type: 'Binding site',
         location: { start: 98, end: 98 },
         ligand: { name: 'Zn(2+)', chebiId: 'CHEBI:29105', label: '2' },
+        evidence: zincEvidence(' 2OXI'),
       },
     ]);
+    expect(adh?.sites?.map((s) => s.evidence?.length)).toEqual([40, 41]);
 
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- Binding site 88: proximal binding residue — heme b (CHEBI:60344); part Fe (CHEBI:18248)',
-        '- Binding site 65 — substrate',
+        '- Binding site 88: proximal binding residue — heme b (CHEBI:60344); part Fe (CHEBI:18248) (ECO:0000255|PROSITE-ProRule:PRU00238)',
+        '- Binding site 65 — substrate (ECO:0000250)',
         '**EC numbers:** 2.6.1.1, 2.6.1.7',
-        '- Transit peptide 1..29: Mitochondrion',
-        '- Binding site 47 — Zn(2+) (CHEBI:29105) label 1, catalytic',
-        '- Binding site 98 — Zn(2+) (CHEBI:29105) label 2',
+        '- Transit peptide 1..29: Mitochondrion (ECO:0000269|PubMed:4052435, ECO:0007744|PubMed:25944712)',
+        `- Binding site 47 — Zn(2+) (CHEBI:29105) label 1, catalytic (${zincEvidence('').join(', ')})`,
+        `- Binding site 98 — Zn(2+) (CHEBI:29105) label 2 (${zincEvidence(' 2OXI').join(', ')})`,
       ]),
     );
-    expect(text).not.toContain('substrate (');
+    // A ligand with no ChEBI id gets no id parenthetical; only its evidence follows it.
+    expect(text).not.toMatch(/substrate \((?!ECO:)/);
   });
 
   it('returns processing and membrane topology on both surfaces', async () => {
@@ -4172,7 +4311,11 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
 
     const [insulin, aqp1, egfr] = out.succeeded;
     expect(insulin?.processing).toEqual([
-      { type: 'Signal', location: { start: 1, end: 24 } },
+      {
+        type: 'Signal',
+        location: { start: 1, end: 24 },
+        evidence: ['ECO:0000269|PubMed:14426955'],
+      },
       {
         type: 'Peptide',
         description: 'Insulin B chain',
@@ -4193,19 +4336,31 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
       },
     ]);
     expect(aqp1?.processing).toEqual([
-      { type: 'Initiator methionine', description: 'Removed', location: { start: 1, end: 1 } },
+      {
+        type: 'Initiator methionine',
+        description: 'Removed',
+        location: { start: 1, end: 1 },
+        evidence: ['ECO:0000269|PubMed:2007592'],
+      },
     ]);
     expect(egfr?.topology).toEqual([
       {
         type: 'Topological domain',
         description: 'Extracellular',
         location: { start: 25, end: 645 },
+        evidence: ['ECO:0000255'],
       },
-      { type: 'Transmembrane', description: 'Helical', location: { start: 646, end: 668 } },
+      {
+        type: 'Transmembrane',
+        description: 'Helical',
+        location: { start: 646, end: 668 },
+        evidence: ['ECO:0000255'],
+      },
       {
         type: 'Topological domain',
         description: 'Cytoplasmic',
         location: { start: 669, end: 1210 },
+        evidence: ['ECO:0000255'],
       },
     ]);
     expect(aqp1?.topology?.map((f) => f.type).sort()).toEqual([
@@ -4217,16 +4372,16 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
     expect(lines).toEqual(
       expect.arrayContaining([
         '**Processing:**',
-        '- Signal 1..24',
+        '- Signal 1..24 (ECO:0000269|PubMed:14426955)',
         '- Peptide 25..54 [PRO_0000015819]: Insulin B chain',
         '- Propeptide 57..87 [PRO_0000015820]: C peptide',
         '- Peptide 90..110 [PRO_0000015821]: Insulin A chain',
-        '- Initiator methionine 1: Removed',
+        '- Initiator methionine 1: Removed (ECO:0000269|PubMed:2007592)',
         '**Topology:**',
-        '- Topological domain 25..645: Extracellular',
-        '- Transmembrane 646..668: Helical',
-        '- Topological domain 669..1210: Cytoplasmic',
-        '- Intramembrane 69..82',
+        '- Topological domain 25..645: Extracellular (ECO:0000255)',
+        '- Transmembrane 646..668: Helical (ECO:0000255)',
+        '- Topological domain 669..1210: Cytoplasmic (ECO:0000255)',
+        '- Intramembrane 69..82 (ECO:0000305|PubMed:35835865, ECO:0007744|PDB:8CT2)',
       ]),
     );
     const count = (prefix: string) => lines.filter((line) => line.startsWith(prefix)).length;
@@ -4247,10 +4402,14 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
         location: { start: 154, end: 154 },
         original: 'Y',
         variation: 'F',
+        evidence: ['ECO:0000269|PubMed:17087724'],
       },
     ]);
     expect(lines).toEqual(
-      expect.arrayContaining(['**Mutagenesis:** 1', '- 154 Y→F: Lack of sulfation.']),
+      expect.arrayContaining([
+        '**Mutagenesis:** 1',
+        '- 154 Y→F: Lack of sulfation. (ECO:0000269|PubMed:17087724)',
+      ]),
     );
   });
 
@@ -4266,8 +4425,8 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
     expect(at(745)).toMatchObject({ original: 'K', variation: 'A,M' });
     expect(lines).toEqual(
       expect.arrayContaining([
-        '- 692 L→A,P: Strongly reduced phosphorylation.',
-        '- 745 K→A,M: Abolishes kinase activity.',
+        '- 692 L→A,P: Strongly reduced phosphorylation. (ECO:0000269|PubMed:19560417, ECO:0000269|PubMed:19563760)',
+        '- 745 K→A,M: Abolishes kinase activity. (ECO:0000269|PubMed:19560417)',
       ]),
     );
   });
@@ -4355,7 +4514,10 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
         "- P17844 (DDX5): 2 experiment(s); for this entry's isoform P04637-7",
       ]),
     );
-    const notes = (note: string) => lines.filter((line) => line.endsWith(` — ${note}`)).length;
+    // A disease line ends with its note, or with the note then the disease's evidence.
+    const notes = (note: string) =>
+      lines.filter((line) => line.endsWith(` — ${note}`) || line.includes(` — ${note} (ECO:`))
+        .length;
     expect([notes(causal), notes(pathogenesis), notes(susceptibility)]).toEqual([6, 1, 1]);
     expect(lines.find((line) => line.startsWith('- `Ensembl`: '))?.match(/`ENST/g)).toHaveLength(
       22,
@@ -4371,12 +4533,12 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
     const regulation =
       'Endocytosis and inhibition of the activated EGFR by phosphatases like PTPRJ and PTPRK constitute immediate regulatory mechanisms. Upon EGF-binding phosphorylates EPS15 that regulates EGFR endocytosis and activity. Moreover, inducible feedback inhibitors including LRIG1, SOCS4, SOCS5 and ERRFI1 constitute alternative regulatory mechanisms for the EGFR signaling. Up-regulated by NEU3-mediated desialylation of N-linked glycan at Asn-528';
     const evidence = [
-      'PubMed:15282549',
-      'PubMed:15590694',
-      'PubMed:17334392',
-      'PubMed:18046415',
-      'PubMed:19836242',
-      'PubMed:25922362',
+      'ECO:0000269|PubMed:15282549',
+      'ECO:0000269|PubMed:15590694',
+      'ECO:0000269|PubMed:17334392',
+      'ECO:0000269|PubMed:18046415',
+      'ECO:0000269|PubMed:19836242',
+      'ECO:0000269|PubMed:25922362',
     ];
     const [egfr] = out.succeeded;
     expect(egfr?.comments).toEqual([{ type: 'ACTIVITY REGULATION', value: regulation, evidence }]);
@@ -4479,29 +4641,29 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
       'topology',
       'P00533',
       3,
-      '- Topological domain 25..645: Extracellular',
-      '- Transmembrane 646..668: Helical',
+      '- Topological domain 25..645: Extracellular (ECO:0000255)',
+      '- Transmembrane 646..668: Helical (ECO:0000255)',
     ],
     [
       'processing',
       'P01308',
       4,
-      '- Signal 1..24',
+      '- Signal 1..24 (ECO:0000269|PubMed:14426955)',
       '- Peptide 25..54 [PRO_0000015819]: Insulin B chain',
     ],
     [
       'mutagenesis',
       'P00533',
       37,
-      '- 275 Y→A: Strongly reduced autophosphorylation and activation of downstream kinases; when associated with A-309.',
-      '- 287 F→A: Strongly reduced autophosphorylation and activation of downstream kinases; when associated with A-309.',
+      '- 275 Y→A: Strongly reduced autophosphorylation and activation of downstream kinases; when associated with A-309. (ECO:0000269|PubMed:12297050)',
+      '- 287 F→A: Strongly reduced autophosphorylation and activation of downstream kinases; when associated with A-309. (ECO:0000269|PubMed:12297050)',
     ],
     [
       'comments',
       'P07477',
       4,
       `- COFACTOR: ${COFACTOR_NOTE}`,
-      '- SUBUNIT: Interacts with SERPINA1 (PubMed:11057674)',
+      '- SUBUNIT: Interacts with SERPINA1 (ECO:0000269|PubMed:11057674)',
     ],
     [
       'interactions',
@@ -4593,5 +4755,1369 @@ describe('getEntry #35 sections (real service over captured rows, through runToo
         '**Organism:** Homo sapiens (Human) "HUMAN" [taxon 9606]',
       ].join('\n'),
     );
+  });
+});
+
+describe('getEntry accession normalization (#54, through runToolContract)', () => {
+  const p53Row = activeRawEntry('P04637', 'P53_HUMAN');
+
+  it.each([
+    ['a lowercase accession', ['p04637']],
+    ['a padded accession', [' P04637 ']],
+    ['a lowercase and an uppercase spelling of one accession', ['p04637', 'P04637']],
+  ])('fetches %s once, as its canonical form (real service)', async (_case, accessions) => {
+    const fetchStub = routeUpstream((url) =>
+      url.pathname === '/uniprotkb/search' && url.searchParams.get('format') === 'json'
+        ? upstreamResponse(200, { results: [p53Row] })
+        : undefined,
+    );
+    vi.stubGlobal('fetch', fetchStub);
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+
+    const result = await runToolContract(getEntry, { accessions });
+
+    expect(result.isError).toBeFalsy();
+    expect(requestedUrls(fetchStub).map((u) => u.searchParams.get('query'))).toEqual([
+      'accession:(P04637)',
+    ]);
+    const out = result.structuredContent as {
+      kind: string;
+      succeeded: Entry[];
+      failed: unknown[];
+    };
+    expect(out.kind).toBe('full');
+    expect(out.succeeded.map((e) => e.accession)).toEqual(['P04637']);
+    expect(out.failed).toEqual([]);
+    expect(contentText(result)).toContain('# P53_HUMAN (P04637)');
+  });
+
+  it('defers accessions past the fetch cap in their canonical form on both surfaces', async () => {
+    getEntriesMock.mockImplementation(async (accessions: string[]) =>
+      batch(...accessions.map((accession) => ({ ...brca1, accession }))),
+    );
+    const upper = Array.from({ length: 21 }, (_, i) => `P${10_001 + i}`);
+    // Every distinct accession lowercased, then a padded repeat of the first.
+    const submitted = [...upper.map((a) => a.toLowerCase()), ` ${upper[0]}\n`];
+
+    const result = await runToolContract(getEntry, { accessions: submitted });
+
+    expect(getEntriesMock.mock.calls[0]?.[0]).toEqual(upper.slice(0, 20));
+    const out = result.structuredContent as { deferredAccessions: string[] };
+    expect(out.deferredAccessions).toEqual(['P10021']);
+    expect(contentText(result)).toContain('accessions:["P10021"]');
+  });
+
+  it('still rejects a lowercase isoform-suffixed accession with the accession message and its index', async () => {
+    const result = await runToolContract(getEntry, { accessions: ['P04637', 'p04637-2'] });
+
+    const envelope = errorEnvelope(result);
+    expect(envelope.code).toBe(JsonRpcErrorCode.InvalidParams);
+    expect(envelope.data).toMatchObject({ reason: 'invalid_arguments' });
+    expect(envelope.message).toContain(`accessions.1: ${ACCESSION_MESSAGE}`);
+    expect(contentText(result)).toContain(`accessions.1: ${ACCESSION_MESSAGE}`);
+    expect(getEntriesMock).not.toHaveBeenCalled();
+  });
+
+  it('advertises each accession item as before: a string, the uppercase pattern, and its description', () => {
+    expect(advertised('accessions').items).toStrictEqual({
+      type: 'string',
+      pattern: '^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$',
+      description:
+        'A UniProtKB primary accession, e.g. "P04637". Canonical form only — strip any "-N" isoform suffix.',
+    });
+  });
+});
+
+/**
+ * Physiological directions (#52) over `physiological-directions.json`, rows captured from
+ * rest.uniprot.org. The direction forms are tabled in the service test; this proves each one
+ * reaches both surfaces, its reaction's line closing with one clause per direction.
+ */
+describe('getEntry physiological direction of catalytic-activity reactions (#52, real service over captured rows, through runToolContract)', () => {
+  const row = (accession: string) =>
+    required(
+      directionRows.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+
+  type Out = {
+    kind: string;
+    succeeded: Entry[];
+    outlinedEntries?: unknown[];
+    window?: { section: string; offset: number };
+  };
+
+  /** Run the tool through the real service, the batch search answering with these raw rows. */
+  async function call(input: Record<string, unknown>, ...rows: object[]) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search' ? upstreamResponse(200, { results: rows }) : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const result = await runToolContract(getEntry, input as never);
+    expect(result.isError).toBeFalsy();
+    const text = contentText(result);
+    return { out: result.structuredContent as Out, text, lines: text.split('\n') };
+  }
+
+  const HSD17B6_BOTH_LINE =
+    '- androsterone + NAD(+) = 5alpha-androstan-3,17-dione + NADH + H(+) (RHEA:20381) [EC 1.1.1.209] (ECO:0000269|PubMed:10896656, ECO:0000269|PubMed:11360992); physiological direction left-to-right (RHEA:20382) (ECO:0000269|PubMed:11360992); physiological direction right-to-left (RHEA:20383) (ECO:0000269|PubMed:11360992)';
+
+  it('returns P19367’s direction on both surfaces, its line closing with the direction clause', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P19367'], sections: ['catalyticActivity'] },
+      row('P19367'),
+    );
+
+    expect(out.succeeded[0]?.catalyticActivity?.[0]?.physiologicalDirections).toStrictEqual([
+      {
+        direction: 'left-to-right',
+        rheaId: 'RHEA:22741',
+        evidence: ['ECO:0000269|PubMed:1637300', 'ECO:0000269|PubMed:27374331'],
+      },
+    ]);
+    expect(lines).toContain(
+      '- a D-hexose + ATP = a D-hexose 6-phosphate + ADP + H(+) (RHEA:22740) [EC 2.7.1.1] (ECO:0000269|PubMed:1637300, ECO:0000269|PubMed:27374331); physiological direction left-to-right (RHEA:22741) (ECO:0000269|PubMed:1637300, ECO:0000269|PubMed:27374331)',
+    );
+  });
+
+  it('renders one clause per direction in UniProt’s order, and none on a reaction without one', async () => {
+    const { out, lines, text } = await call(
+      { accessions: ['O14756'], sections: ['catalyticActivity'] },
+      row('O14756'),
+    );
+
+    const reactions = out.succeeded[0]?.catalyticActivity ?? [];
+    expect(reactions[2]?.physiologicalDirections).toStrictEqual([
+      {
+        direction: 'left-to-right',
+        rheaId: 'RHEA:20382',
+        evidence: ['ECO:0000269|PubMed:11360992'],
+      },
+      {
+        direction: 'right-to-left',
+        rheaId: 'RHEA:20383',
+        evidence: ['ECO:0000269|PubMed:11360992'],
+      },
+    ]);
+    expect(reactions[0]).not.toHaveProperty('physiologicalDirections');
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        '- all-trans-retinol--\\[retinol-binding protein\\] + NAD(+) = all-trans-retinal--\\[retinol-binding protein\\] + NADH + H(+) (RHEA:48488) [EC 1.1.1.105] (ECO:0000269|PubMed:10896656, ECO:0000269|PubMed:11360992)',
+        HSD17B6_BOTH_LINE,
+        '- 5alpha-androstane-3alpha,17beta-diol + NAD(+) = 17beta-hydroxy-5alpha-androstan-3-one + NADH + H(+) (RHEA:42004) [EC 1.1.1.53] (ECO:0000269|PubMed:11360992); physiological direction right-to-left (RHEA:42006) (ECO:0000305|PubMed:11360992)',
+      ]),
+    );
+    // Seven directions across the ten reactions, one clause each.
+    expect(text.split('; physiological direction ')).toHaveLength(8);
+  });
+
+  it('leaves the field and the clause off B7U540’s reaction, whose comment records no direction', async () => {
+    const { out, lines, text } = await call(
+      { accessions: ['B7U540'], sections: ['catalyticActivity'] },
+      row('B7U540'),
+    );
+
+    expect(out.succeeded[0]?.catalyticActivity).toStrictEqual([
+      {
+        name: 'K(+)(in) = K(+)(out)',
+        rheaId: 'RHEA:29463',
+        evidence: [
+          'ECO:0000269|PubMed:20074522',
+          'ECO:0000269|PubMed:21209095',
+          'ECO:0000269|PubMed:21665951',
+        ],
+      },
+    ]);
+    expect(lines).toContain(
+      '- K(+)(in) = K(+)(out) (RHEA:29463) (ECO:0000269|PubMed:20074522, ECO:0000269|PubMed:21209095, ECO:0000269|PubMed:21665951)',
+    );
+    expect(text).not.toContain('physiological direction');
+  });
+
+  it('keeps a windowed reaction row whole, both of its directions included', async () => {
+    const { out, lines } = await call(
+      {
+        accessions: ['O14756'],
+        sections: ['catalyticActivity'],
+        section_limit: 1,
+        section_offset: 2,
+      },
+      row('O14756'),
+    );
+
+    expect(out.window).toEqual({ section: 'catalyticActivity', offset: 2 });
+    const reactions = out.succeeded[0]?.catalyticActivity ?? [];
+    expect(reactions.map((r) => r.rheaId)).toEqual(['RHEA:20381']);
+    expect(reactions[0]?.physiologicalDirections?.map((d) => d.rheaId)).toEqual([
+      'RHEA:20382',
+      'RHEA:20383',
+    ]);
+    expect(lines).toContain(HSD17B6_BOTH_LINE);
+  });
+
+  it('renders a direction lacking its Rhea ID or its evidence with only the parts UniProt gives', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P00000'], sections: ['catalyticActivity'] },
+      {
+        ...activeRawEntry('P00000', 'TEST_HUMAN'),
+        comments: [
+          {
+            commentType: 'CATALYTIC ACTIVITY',
+            reaction: {
+              name: 'A = B',
+              reactionCrossReferences: [{ database: 'Rhea', id: 'RHEA:10000' }],
+            },
+            physiologicalReactions: [
+              { directionType: 'left-to-right' },
+              {
+                directionType: 'right-to-left',
+                reactionCrossReference: { database: 'Rhea', id: 'RHEA:10002' },
+              },
+              {
+                directionType: 'left-to-right',
+                evidences: [{ evidenceCode: 'ECO:0000269', source: 'PubMed', id: '1' }],
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    expect(out.succeeded[0]?.catalyticActivity).toStrictEqual([
+      {
+        name: 'A = B',
+        rheaId: 'RHEA:10000',
+        physiologicalDirections: [
+          { direction: 'left-to-right' },
+          { direction: 'right-to-left', rheaId: 'RHEA:10002' },
+          { direction: 'left-to-right', evidence: ['ECO:0000269|PubMed:1'] },
+        ],
+      },
+    ]);
+    expect(lines).toContain(
+      '- A = B (RHEA:10000); physiological direction left-to-right; physiological direction right-to-left (RHEA:10002); physiological direction left-to-right (ECO:0000269|PubMed:1)',
+    );
+  });
+
+  it('carries every direction of a reviewed and unreviewed batch on both surfaces', async () => {
+    const accessions = ['P19367', 'O14756', 'B7U540', 'P04062', 'A0A0G2JNZ0'];
+    const { out, lines, text } = await call({ accessions }, ...accessions.map(row));
+
+    expect(out.kind).toBe('full');
+    expect(out.outlinedEntries).toBeUndefined();
+    expect(
+      out.succeeded.map((e) =>
+        (e.catalyticActivity ?? []).reduce(
+          (n, r) => n + (r.physiologicalDirections?.length ?? 0),
+          0,
+        ),
+      ),
+    ).toEqual([5, 7, 0, 24, 21]);
+    expect(text.split('; physiological direction ')).toHaveLength(58);
+    expect(lines).toContain(
+      "- beta-D-glucosyl-(1<->1')-N-hexadecanoylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-glucoside + N-hexadecanoylsphing-4-enine (RHEA:58316) (ECO:0000269|PubMed:24211208); physiological direction left-to-right (RHEA:58317) (ECO:0000305|PubMed:24211208); physiological direction right-to-left (RHEA:58318) (ECO:0000305)",
+    );
+    // Every structured direction is on its reaction's line, in its own entry's block: its
+    // direction, Rhea ID, and evidence, and a reaction without one carries no clause.
+    for (const entry of out.succeeded) {
+      const start = lines.findIndex(
+        (l) => l.startsWith('# ') && l.endsWith(`(${entry.accession})`),
+      );
+      const next = lines.findIndex((l, i) => i > start && l.startsWith('# '));
+      const block = lines.slice(start, next === -1 ? undefined : next);
+      for (const reaction of entry.catalyticActivity ?? []) {
+        const line = required(
+          block.find(
+            (l) =>
+              l.startsWith('- ') && readBack(l).startsWith(`${reaction.name} (${reaction.rheaId})`),
+          ),
+          `the ${entry.accession} ${reaction.rheaId} line`,
+        );
+        const clauses = (reaction.physiologicalDirections ?? []).map(
+          (d) =>
+            `; physiological direction ${d.direction}${d.rheaId ? ` (${d.rheaId})` : ''}${d.evidence ? ` (${d.evidence.join(', ')})` : ''}`,
+        );
+        if (clauses.length) expect(line.endsWith(clauses.join(''))).toBe(true);
+        else expect(line).not.toContain('; physiological direction');
+      }
+    }
+  });
+});
+
+describe('getEntry evidence on feature, site, variant, and disease rows (#60, real service over captured rows, through runToolContract)', () => {
+  const row = (accession: string) =>
+    required(
+      featureEvidence.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+
+  type Out = {
+    kind: string;
+    succeeded: Entry[];
+    failed: unknown[];
+    residueCoverage?: { sections: { section: string; covered: number; excluded: number }[] };
+  };
+
+  /** Run the tool through the real service, the batch search answering with these raw rows. */
+  async function call(input: Record<string, unknown>, ...rows: object[]) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search' ? upstreamResponse(200, { results: rows }) : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const result = await runToolContract(getEntry, input as never);
+    expect(result.isError).toBeFalsy();
+    const text = contentText(result);
+    return { out: result.structuredContent as Out, text, lines: text.split('\n') };
+  }
+
+  const pubmed = (...ids: string[]) => ids.map((id) => `ECO:0000269|PubMed:${id}`);
+  /** The trailing parenthetical a row's evidence closes its line with. */
+  const mark = (evidence: string[]) => ` (${evidence.join(', ')})`;
+
+  const R175H_EVIDENCE = [
+    'ECO:0000269|PubMed:16959974',
+    'ECO:0000269|PubMed:17719541',
+    'ECO:0000269|PubMed:1868473',
+    'ECO:0000269|PubMed:20385133',
+    'ECO:0000269|PubMed:27657329',
+    'ECO:0000269|PubMed:7887414',
+    'ECO:0000269|PubMed:8825920',
+  ];
+  const R175H =
+    'in LFS; germline mutation and in sporadic cancers; somatic mutation; does not induce SNAI1 degradation; reduces interaction with ZNF385A; dbSNP:rs28934578';
+  const ZINC_EVIDENCE = pubmed(
+    '14534297',
+    '16793544',
+    '17015838',
+    '18650397',
+    '19515728',
+    '20142040',
+    '20364130',
+  );
+  const DNA_EVIDENCE = pubmed('16793544', '18996393', '20364130');
+  const S15_EVIDENCE = pubmed(
+    '10570149',
+    '11554766',
+    '15866171',
+    '17108107',
+    '17591690',
+    '17967874',
+    '21317932',
+    '28842590',
+  );
+  const LFS_EVIDENCE = pubmed(
+    '10484981',
+    '1565144',
+    '1737852',
+    '1933902',
+    '1978757',
+    '2259385',
+    '36108750',
+    '7887414',
+    '8825920',
+    '9452042',
+  );
+  const CAUSED_BY =
+    'The disease is caused by variants affecting the gene represented in this entry';
+  const diseaseDescription = (accession: string, name: string) =>
+    required(
+      row(accession).comments.find((c) => c.disease?.diseaseId === name)?.disease?.description,
+      `the ${accession} ${name} description`,
+    );
+  const r175 = (variation: string, featureId: string, description: string) => ({
+    description,
+    location: { start: 175, end: 175 },
+    original: 'R',
+    variation,
+    featureId,
+  });
+
+  it('renders rows UniProt attaches no evidence to as before, with no evidence on either surface', async () => {
+    const { out, lines, text } = await call(
+      { accessions: ['P04637', 'P09938'] },
+      row('P04637'),
+      row('P09938'),
+    );
+
+    const [p53, rir2] = out.succeeded;
+    expect(p53?.processing?.[0]).not.toHaveProperty('evidence');
+    expect(p53?.disease?.[0]).not.toHaveProperty('evidence');
+    expect(p53?.variants?.find((v) => v.featureId === 'VAR_005928')).toEqual(
+      r175('C', 'VAR_005928', 'in sporadic cancers; somatic mutation; dbSNP:rs138729528'),
+    );
+    expect(rir2?.sites).toEqual([
+      { type: 'Active site', location: { start: 183, end: 183 } },
+      {
+        type: 'Binding site',
+        location: { start: 176, end: 176 },
+        ligand: { name: 'Fe cation', chebiId: 'CHEBI:24875', label: '1' },
+      },
+    ]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        '- Chain 1..393 [PRO_0000185703]: Cellular tumor antigen p53',
+        '- Region 241..248: Interaction with the 53BP2 SH3 domain',
+        '- Motif 17..25: TADI',
+        '- 175 R→C [VAR_005928]: in sporadic cancers; somatic mutation; dbSNP:rs138729528',
+        `- Esophageal cancer (ESCR) [OMIM:133239] [DI-01537]: ${diseaseDescription('P04637', 'Esophageal cancer')} — ${CAUSED_BY}`,
+        '- Active site 183',
+        '- Binding site 176 — Fe cation (CHEBI:24875) label 1',
+      ]),
+    );
+    expect(text).not.toContain('()');
+    expect(text).not.toContain('undefined');
+  });
+
+  it('returns VAR_005932 at residue 175 with its 7 evidence strings, closing its line', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637'], residue: 175, sections: ['variants'] },
+      row('P04637'),
+    );
+
+    expect(out.succeeded[0]?.variants).toEqual([
+      r175('C', 'VAR_005928', 'in sporadic cancers; somatic mutation; dbSNP:rs138729528'),
+      r175(
+        'G',
+        'VAR_005929',
+        'in LFS; germline mutation and in sporadic cancers; somatic mutation; dbSNP:rs138729528',
+      ),
+      { ...r175('H', 'VAR_005932', R175H), evidence: R175H_EVIDENCE },
+      r175(
+        'L',
+        'VAR_005930',
+        'in LFS; germline mutation and in sporadic cancers; somatic mutation; dbSNP:rs28934578',
+      ),
+      {
+        ...r175('P', 'VAR_005931', 'in sporadic cancers; somatic mutation'),
+        evidence: ['ECO:0000269|PubMed:17719541'],
+      },
+      r175('Q', 'VAR_044916', 'in a sporadic cancer; somatic mutation'),
+      r175('S', 'VAR_044917', 'in sporadic cancers; somatic mutation'),
+    ]);
+    expect(out.residueCoverage?.sections).toEqual([
+      { section: 'variants', covered: 7, excluded: 0, total: 7 },
+    ]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        '**Variants:** 7 natural variant(s) covering residue 175',
+        `- 175 R→H [VAR_005932]: ${R175H} (ECO:0000269|PubMed:16959974, ECO:0000269|PubMed:17719541, ECO:0000269|PubMed:1868473, ECO:0000269|PubMed:20385133, ECO:0000269|PubMed:27657329, ECO:0000269|PubMed:7887414, ECO:0000269|PubMed:8825920)`,
+        '- 175 R→P [VAR_005931]: in sporadic cancers; somatic mutation (ECO:0000269|PubMed:17719541)',
+        '- 175 R→Q [VAR_044916]: in a sporadic cancer; somatic mutation',
+      ]),
+    );
+  });
+
+  it('keeps each covering row’s evidence when residue cuts sites, domains, and processing', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637'], residue: 176, sections: ['sites', 'domains', 'processing'] },
+      row('P04637'),
+    );
+
+    const [p53] = out.succeeded;
+    expect(p53?.sites).toEqual([
+      {
+        type: 'Binding site',
+        location: { start: 176, end: 176 },
+        ligand: { name: 'Zn(2+)', chebiId: 'CHEBI:29105' },
+        evidence: ZINC_EVIDENCE,
+      },
+    ]);
+    expect(p53?.domains).toEqual([
+      { type: 'DNA binding', location: { start: 102, end: 292 }, evidence: DNA_EVIDENCE },
+      {
+        type: 'Region',
+        description: 'Interaction with HIPK1',
+        location: { start: 100, end: 370 },
+        evidence: ['ECO:0000250'],
+      },
+    ]);
+    expect(p53?.processing).toEqual([
+      {
+        type: 'Chain',
+        description: 'Cellular tumor antigen p53',
+        location: { start: 1, end: 393 },
+        featureId: 'PRO_0000185703',
+      },
+    ]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        `- Binding site 176 — Zn(2+) (CHEBI:29105)${mark(ZINC_EVIDENCE)}`,
+        `- DNA binding 102..292${mark(DNA_EVIDENCE)}`,
+        '- Region 100..370: Interaction with HIPK1 (ECO:0000250)',
+        '- Chain 1..393 [PRO_0000185703]: Cellular tumor antigen p53',
+      ]),
+    );
+  });
+
+  it('closes a site line with its evidence after the ligand and the ligand part', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P69905', 'P04637'] },
+      row('P69905'),
+      row('P04637'),
+    );
+
+    expect(out.succeeded[0]?.sites).toEqual([
+      {
+        type: 'Binding site',
+        description: 'proximal binding residue',
+        location: { start: 88, end: 88 },
+        ligand: { name: 'heme b', chebiId: 'CHEBI:60344' },
+        ligandPart: { name: 'Fe', chebiId: 'CHEBI:18248' },
+        evidence: ['ECO:0000255|PROSITE-ProRule:PRU00238'],
+      },
+    ]);
+    expect(out.succeeded[1]?.sites?.[0]).toEqual({
+      type: 'Site',
+      description: 'Interaction with DNA',
+      location: { start: 120, end: 120 },
+      evidence: DNA_EVIDENCE,
+    });
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        '- Binding site 88: proximal binding residue — heme b (CHEBI:60344); part Fe (CHEBI:18248) (ECO:0000255|PROSITE-ProRule:PRU00238)',
+        `- Site 120: Interaction with DNA${mark(DNA_EVIDENCE)}`,
+        `- Binding site 176 — Zn(2+) (CHEBI:29105)${mark(ZINC_EVIDENCE)}`,
+      ]),
+    );
+  });
+
+  it('closes PTM and mutagenesis lines with their evidence', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637'], sections: ['ptms', 'mutagenesis'] },
+      row('P04637'),
+    );
+
+    const [p53] = out.succeeded;
+    expect(p53?.ptms).toEqual([
+      {
+        type: 'Modified residue',
+        description: 'Phosphoserine; by CDK5, PRPK, AMPK, NUAK1 and ATM',
+        location: { start: 15, end: 15 },
+        evidence: S15_EVIDENCE,
+      },
+    ]);
+    expect(p53?.mutagenesis).toEqual([
+      {
+        description: 'Loss of interaction with PPP2R5C, PPP2CAANDPPP2R1A.',
+        location: { start: 15, end: 15 },
+        original: 'S',
+        variation: 'A',
+        evidence: ['ECO:0000269|PubMed:17967874'],
+      },
+    ]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        `- Modified residue @15: Phosphoserine; by CDK5, PRPK, AMPK, NUAK1 and ATM${mark(S15_EVIDENCE)}`,
+        '- 15 S→A: Loss of interaction with PPP2R5C, PPP2CAANDPPP2R1A. (ECO:0000269|PubMed:17967874)',
+      ]),
+    );
+  });
+
+  it('closes a disease line with its evidence after the note, and leaves an unevidenced one bare', async () => {
+    const { out, lines } = await call(
+      { accessions: ['A0A1B0GTW7', 'P04637'] },
+      row('A0A1B0GTW7'),
+      row('P04637'),
+    );
+
+    const [cirop, p53] = out.succeeded;
+    expect(cirop?.disease).toEqual([
+      {
+        name: 'Heterotaxy, visceral, 12, autosomal',
+        diseaseId: 'DI-06243',
+        acronym: 'HTX12',
+        description: diseaseDescription('A0A1B0GTW7', 'Heterotaxy, visceral, 12, autosomal'),
+        omimId: '619702',
+        note: CAUSED_BY,
+        evidence: ['ECO:0000269|PubMed:34903892'],
+      },
+    ]);
+    expect(p53?.disease?.map((d) => d.evidence)).toEqual([
+      undefined,
+      LFS_EVIDENCE,
+      ['ECO:0000269|PubMed:11481490'],
+    ]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        `- Heterotaxy, visceral, 12, autosomal (HTX12) [OMIM:619702] [DI-06243]: ${diseaseDescription('A0A1B0GTW7', 'Heterotaxy, visceral, 12, autosomal')} — ${CAUSED_BY} (ECO:0000269|PubMed:34903892)`,
+        `- Li-Fraumeni syndrome (LFS) [OMIM:151623] [DI-01904]: ${diseaseDescription('P04637', 'Li-Fraumeni syndrome')} — ${CAUSED_BY}${mark(LFS_EVIDENCE)}`,
+        `- Esophageal cancer (ESCR) [OMIM:133239] [DI-01537]: ${diseaseDescription('P04637', 'Esophageal cancer')} — ${CAUSED_BY}`,
+      ]),
+    );
+  });
+
+  it('passes each row’s evidence through a section window; an offset past the end returns no rows', async () => {
+    const page = await call(
+      { accessions: ['P04637'], sections: ['variants'], section_limit: 2, section_offset: 2 },
+      row('P04637'),
+    );
+    expect(page.out.succeeded[0]?.variants).toEqual([
+      { ...r175('H', 'VAR_005932', R175H), evidence: R175H_EVIDENCE },
+      r175(
+        'L',
+        'VAR_005930',
+        'in LFS; germline mutation and in sporadic cancers; somatic mutation; dbSNP:rs28934578',
+      ),
+    ]);
+    expect(page.lines).toEqual(
+      expect.arrayContaining([
+        '**Window:** `variants` items 3–4 (section_offset 2)',
+        `- 175 R→H [VAR_005932]: ${R175H}${mark(R175H_EVIDENCE)}`,
+        '- 175 R→L [VAR_005930]: in LFS; germline mutation and in sporadic cancers; somatic mutation; dbSNP:rs28934578',
+      ]),
+    );
+
+    const past = await call(
+      { accessions: ['P04637'], sections: ['variants'], section_limit: 2, section_offset: 7 },
+      row('P04637'),
+    );
+    expect(past.out.succeeded[0]?.variants).toEqual([]);
+    expect(past.lines).toContain('**Window:** `variants` — no items at section_offset 7');
+    expect(past.text).not.toContain('ECO:');
+  });
+
+  it('carries every row’s evidence on both surfaces, one closing mark per evidenced row', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637', 'A0A1B0GTW7', 'P69905'] },
+      row('P04637'),
+      row('A0A1B0GTW7'),
+      row('P69905'),
+    );
+
+    const rowSections = [
+      'sites',
+      'topology',
+      'ptms',
+      'processing',
+      'variants',
+      'mutagenesis',
+      'domains',
+      'disease',
+    ] as const;
+    const evidenced = out.succeeded.flatMap((e) =>
+      rowSections.flatMap((s) =>
+        ((e[s] ?? []) as { evidence?: string[] }[]).flatMap((r) =>
+          r.evidence ? [r.evidence] : [],
+        ),
+      ),
+    );
+    // P04637: 2 sites, 1 PTM, 2 variants, 1 mutagenesis, 2 domains, 2 diseases;
+    // A0A1B0GTW7: 1 disease; P69905: 1 site.
+    expect(evidenced).toHaveLength(12);
+    const closingMarks = lines
+      .filter((l) => / \(ECO:[^()]*\)$/.test(l))
+      .map((l) => l.slice(l.lastIndexOf(' (ECO:')));
+    expect(closingMarks.sort()).toEqual(evidenced.map(mark).sort());
+  });
+});
+
+/**
+ * The entry audit (#57) over `entry-audit.json`, rows rest.uniprot.org returned for the identity
+ * and the five audit fields (release 2026_04, captured 2026-12-03). The normalized values are
+ * tabled in the service test; these prove the request each input sends, the schema, sections,
+ * windows, and outlines, and the `**Version:**` line on both surfaces.
+ */
+describe('getEntry entry audit (#57, real service over captured rows, through runToolContract)', () => {
+  const IDENTITY_FIELDS =
+    'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence';
+  const AUDIT_FIELDS = 'version,sequence_version,date_modified,date_sequence_modified,date_created';
+  const P04637_AUDIT = {
+    entryVersion: 316,
+    sequenceVersion: 4,
+    lastAnnotationUpdateDate: '2026-11-04',
+    lastSequenceUpdateDate: '2009-11-24',
+    firstPublicDate: '1987-08-13',
+  };
+  const P04637_VERSION =
+    '**Version:** entry 316 · sequence 4 · annotation updated 2026-11-04 · sequence updated 2009-11-24 · first public 1987-08-13';
+
+  type Out = {
+    kind: string;
+    succeeded: Entry[];
+    failed: unknown[];
+    sections?: { name: string; bytes: number }[];
+    outlinedEntries?: { accession: string; bytes: number }[];
+    window?: { section: string; offset: number };
+    nextOffset?: number;
+    absentSections?: string[];
+    ignoredFields?: string[];
+    notice?: string;
+  };
+
+  const row = (accession: string) =>
+    required(
+      entryAuditRows.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+
+  /** P04637's captured row carried past the 24,000-byte budget by synthetic natural variants. */
+  const heavyP53 = () => ({
+    ...row('P04637'),
+    features: Array.from({ length: 200 }, (_, i) => ({
+      type: 'Natural variant',
+      location: {
+        start: { value: i + 1, modifier: 'EXACT' },
+        end: { value: i + 1, modifier: 'EXACT' },
+      },
+      description: `Synthetic variant ${i} that carries the record past the inline budget`,
+      featureId: `VAR_9${String(i).padStart(5, '0')}`,
+      alternativeSequence: { originalSequence: 'A', alternativeSequences: ['V'] },
+    })),
+  });
+
+  /** Run the tool through the real service, the batch search answering with these raw rows. */
+  async function call(input: Record<string, unknown>, ...rows: object[]) {
+    const fetchStub = routeUpstream((url) =>
+      url.pathname === '/uniprotkb/search' ? upstreamResponse(200, { results: rows }) : undefined,
+    );
+    vi.stubGlobal('fetch', fetchStub);
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const result = await runToolContract(getEntry, input as never);
+    const text = contentText(result);
+    return {
+      result,
+      out: result.structuredContent as Out,
+      text,
+      lines: text.split('\n'),
+      sentFields: requestedUrls(fetchStub).map((u) => u.searchParams.get('fields')),
+    };
+  }
+
+  it('returns P04637’s audit after proteinExistence and its **Version:** line after the genes', async () => {
+    const { result, out, lines, sentFields } = await call(
+      { accessions: ['P04637'] },
+      row('P04637'),
+    );
+
+    expect(result.isError).toBeFalsy();
+    expect(sentFields).toHaveLength(1);
+    expect(sentFields[0]?.startsWith(`${IDENTITY_FIELDS},${AUDIT_FIELDS},cc_function,`)).toBe(true);
+    expect(out.kind).toBe('full');
+    const [p53] = out.succeeded;
+    expect(p53?.entryAudit).toEqual(P04637_AUDIT);
+    const keys = Object.keys(p53 ?? {});
+    expect(keys.indexOf('entryAudit')).toBe(keys.indexOf('proteinExistence') + 1);
+    expect(lines[lines.indexOf('**Genes:** TP53, P53') + 1]).toBe(P04637_VERSION);
+    expect(out).not.toHaveProperty('ignoredFields');
+  });
+
+  it('still returns the audit for fields:"accession,cc_function", fetched beside them', async () => {
+    const { out, lines, sentFields } = await call(
+      { accessions: ['P04637'], fields: 'accession,cc_function' },
+      row('P04637'),
+    );
+
+    expect(sentFields).toEqual([`${IDENTITY_FIELDS},${AUDIT_FIELDS},cc_function`]);
+    expect(out.succeeded[0]?.entryAudit).toEqual(P04637_AUDIT);
+    expect(out.succeeded[0]?.function).toHaveLength(1);
+    expect(out).not.toHaveProperty('ignoredFields');
+    expect(lines).toContain(P04637_VERSION);
+  });
+
+  it('accepts fields:"version,date_modified" with no ignoredFields and no notice', async () => {
+    const { out, text, sentFields } = await call(
+      { accessions: ['P04637'], fields: 'version,date_modified' },
+      row('P04637'),
+    );
+
+    expect(sentFields).toEqual([`${IDENTITY_FIELDS},${AUDIT_FIELDS}`]);
+    expect(out).not.toHaveProperty('ignoredFields');
+    expect(out).not.toHaveProperty('notice');
+    expect(text).not.toContain('Ignored fields');
+    // Every request fetches all five, so naming two returns the whole audit.
+    expect(out.succeeded[0]?.entryAudit).toEqual(P04637_AUDIT);
+    expect(text.split('\n')).toContain(P04637_VERSION);
+  });
+
+  it('keeps the audit beside the identity keys on a sections:["function"] projection', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637'], sections: ['function'] },
+      row('P04637'),
+    );
+
+    const [projected] = out.succeeded;
+    expect(projected?.entryAudit).toEqual(P04637_AUDIT);
+    expect(projected?.function).toHaveLength(1);
+    expect(out).not.toHaveProperty('absentSections');
+    expect(lines).toContain(P04637_VERSION);
+  });
+
+  it('keeps the audit on a windowed list section past its first window', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637'], sections: ['variants'], section_limit: 2, section_offset: 2 },
+      heavyP53(),
+    );
+
+    const [windowed] = out.succeeded;
+    expect(windowed?.variants?.map((v) => v.featureId)).toEqual(['VAR_900002', 'VAR_900003']);
+    expect(windowed?.entryAudit).toEqual(P04637_AUDIT);
+    expect(out.nextOffset).toBe(4);
+    expect(lines).toContain(P04637_VERSION);
+  });
+
+  it('keeps the audit on a window whose offset is past the end of its section', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637'], sections: ['variants'], section_limit: 2, section_offset: 500 },
+      heavyP53(),
+    );
+
+    const [windowed] = out.succeeded;
+    expect(windowed?.variants).toEqual([]);
+    expect(windowed?.entryAudit).toEqual(P04637_AUDIT);
+    expect(out.notice).toContain('section_offset 500 is past the end of variants');
+    expect(lines).toContain(P04637_VERSION);
+  });
+
+  it('keeps the audit when residue cuts an over-budget record down to one inline record', async () => {
+    const { out, lines } = await call({ accessions: ['P04637'], residue: 3 }, heavyP53());
+
+    expect(out.kind).toBe('full');
+    const [cut] = out.succeeded;
+    expect(cut?.variants?.map((v) => v.featureId)).toEqual(['VAR_900002']);
+    expect(cut?.entryAudit).toEqual(P04637_AUDIT);
+    expect(lines).toContain(P04637_VERSION);
+  });
+
+  it('lists the audit as a section of a lone over-budget record’s outline', async () => {
+    const { out } = await call({ accessions: ['P04637'] }, heavyP53());
+
+    expect(out.kind).toBe('outline');
+    expect(out.sections).toContainEqual({
+      name: 'entryAudit',
+      bytes: Buffer.byteLength(JSON.stringify(P04637_AUDIT), 'utf8'),
+    });
+  });
+
+  it('outlines an over-budget record in a batch and inlines the other with its audit', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P04637', 'P01308'] },
+      heavyP53(),
+      row('P01308'),
+    );
+
+    expect(out.outlinedEntries?.map((e) => e.accession)).toEqual(['P04637']);
+    expect(out.succeeded.map((e) => [e.accession, e.entryAudit?.entryVersion])).toEqual([
+      ['P01308', 285],
+    ]);
+    expect(lines).toContain(
+      '**Version:** entry 285 · sequence 1 · annotation updated 2026-11-04 · sequence updated 1986-07-21 · first public 1986-07-21',
+    );
+  });
+
+  it('accepts entryAudit as a section key, and rejects windowing it as a non-list section', async () => {
+    const named = await call({ accessions: ['P04637'], sections: ['entryAudit'] }, row('P04637'));
+    expect(named.result.isError).toBeFalsy();
+    expect(named.out.succeeded[0]?.entryAudit).toEqual(P04637_AUDIT);
+    expect(named.out.succeeded[0]).not.toHaveProperty('function');
+    expect(named.out).not.toHaveProperty('absentSections');
+
+    const windowed = await call(
+      { accessions: ['P04637'], sections: ['entryAudit'], section_limit: 1 },
+      row('P04637'),
+    );
+    expect(errorEnvelope(windowed.result).data).toMatchObject({ reason: 'invalid_section_window' });
+    expect(windowed.text).toContain('entryAudit is not a list section');
+  });
+
+  it('renders only the audit parts UniProt sent, and no **Version:** line when it sends none', async () => {
+    const { entryAudit, ...p53 } = row('P04637');
+    const { lastSequenceUpdateDate: _date, ...partial } = entryAudit;
+    const { out, lines } = await call(
+      { accessions: ['A0A024R161', 'P04637', 'P01308', 'P00001'] },
+      row('A0A024R161'),
+      { ...p53, entryAudit: partial },
+      { ...row('P01308'), entryAudit: { sequenceVersion: 1 } },
+      { ...p53, primaryAccession: 'P00001', uniProtkbId: 'P00001_HUMAN' },
+    );
+
+    expect(out.succeeded.map((e) => e.entryAudit)).toEqual([
+      {
+        entryVersion: 80,
+        sequenceVersion: 1,
+        lastAnnotationUpdateDate: '2026-11-04',
+        lastSequenceUpdateDate: '2014-07-09',
+        firstPublicDate: '2014-07-09',
+      },
+      {
+        entryVersion: 316,
+        sequenceVersion: 4,
+        lastAnnotationUpdateDate: '2026-11-04',
+        firstPublicDate: '1987-08-13',
+      },
+      { sequenceVersion: 1 },
+      undefined,
+    ]);
+    expect(lines.filter((l) => l.startsWith('**Version:**'))).toEqual([
+      '**Version:** entry 80 · sequence 1 · annotation updated 2026-11-04 · sequence updated 2014-07-09 · first public 2014-07-09',
+      '**Version:** entry 316 · sequence 4 · annotation updated 2026-11-04 · first public 1987-08-13',
+      '**Version:** sequence 1',
+    ]);
+    // The record UniProt sent no audit for renders no line between its genes and the next record.
+    const last = lines.indexOf('# Cellular tumor antigen p53 (P00001)');
+    expect(last).toBeGreaterThan(0);
+    expect(lines.slice(last).some((l) => l.startsWith('**Version:**'))).toBe(false);
+  });
+});
+
+describe('getEntry UniProt release (#62, real service, through runToolContract)', () => {
+  /** The batch search, with or without the release headers rest.uniprot.org sends. */
+  function upstream(withRelease: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname !== '/uniprotkb/search') return;
+        const response = upstreamResponse(200, {
+          results: [activeRawEntry('P04637', 'P53_HUMAN')],
+        });
+        return withRelease ? released(response) : response;
+      }),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+  }
+
+  it('reports the release the batch response named, on both surfaces', async () => {
+    upstream(true);
+    const result = await runToolContract(getEntry, { accessions: ['P04637'] });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      kind: 'full',
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    expect(contentText(result)).toContain('**UniProt release:** 2026_04 (2026-11-04)');
+  });
+
+  it('leaves the release off both surfaces when the response names none', async () => {
+    upstream(false);
+    const result = await runToolContract(getEntry, { accessions: ['P04637'] });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).not.toHaveProperty('uniprotReleases');
+    expect(contentText(result)).not.toContain('UniProt release');
+  });
+
+  it('keeps the release out of the per-record budget: a record measuring exactly 24,000 bytes still inlines', async () => {
+    const { recordRelease } = await import('@/services/uniprot/release-log.js');
+    const at = sizedEntry('P38391', 24_000);
+    getEntriesMock.mockImplementation((_accessions, _fields, ctx) => {
+      // The release the batch response named, recorded as the service's request layer records it.
+      recordRelease(ctx, new Headers(RELEASE_2026_04));
+      return Promise.resolve(batch(at));
+    });
+    const result = await runToolContract(getEntry, { accessions: ['P38391'] });
+
+    expect(result.structuredContent).toMatchObject({
+      kind: 'full',
+      succeeded: [at],
+      uniprotReleases: [{ release: '2026_04', date: '2026-11-04' }],
+    });
+    // The record alone measures 24,000 bytes (#40); the release rides on top of it.
+    expect(resultBytes(result)).toBeGreaterThan(24_000);
+  });
+});
+
+describe('getEntry Markdown-shaped upstream text (#59, through runToolContract)', () => {
+  type Out = {
+    kind: string;
+    succeeded: Entry[];
+    failed: { accession: string; error: string }[];
+    outlinedEntries?: { accession: string; bytes: number }[];
+  };
+
+  /** The bound modifiers content[] writes as a marker (`<5`, `?5`, `?`) rather than as text. */
+  const MARKED_MODIFIERS = new Set(['OUTSIDE', 'UNSURE', 'UNKNOWN']);
+
+  /** Every string a value carries, depth first, and each xref database name: what content[] must read back. */
+  function stringLeaves(value: unknown, key = ''): string[] {
+    if (typeof value === 'string')
+      return /Modifier$/.test(key) && MARKED_MODIFIERS.has(value) ? [] : [value];
+    if (Array.isArray(value)) return value.flatMap((item) => stringLeaves(item));
+    if (value && typeof value === 'object')
+      return Object.entries(value).flatMap(([k, v]) => [
+        ...(key === 'xrefs' ? [k] : []),
+        ...stringLeaves(v, k),
+      ]);
+    return [];
+  }
+
+  /** The HTML tags a render opens and closes, in order: its whole block and inline structure. */
+  const tagsOf = (html: string) => html.match(/<\/?[a-z0-9]+/g) ?? [];
+
+  const EVIDENCE = ['ECO:0000250|UniProtKB:P05708', 'ECO:0000256|HAMAP-Rule:MF_03183'];
+
+  /** Identifiers the adversarial records carry, which content[] writes as UniProt does. */
+  const IDENTIFIERS = [
+    ...EVIDENCE,
+    'RHEA:23361',
+    'CHEBI:29105',
+    'CHEBI:18248',
+    'DI-01537',
+    'OMIM:151623',
+    'VAR_008367',
+    'PRO_0000185703',
+    'VSP_006560',
+    'P00001-1',
+    'P00001-2',
+    'P04637-2',
+    'PRO_0000037536',
+    'GO:0005634',
+    'GO:0006915',
+    'KW-0053',
+    'UPI000002ED67',
+  ];
+
+  /** An entry whose every rendered string is `v(field)`; identifiers and numbers stay fixed. */
+  function entryOf(accession: string, v: (field: string) => string): Entry {
+    return {
+      accession,
+      entryName: v('entryName'),
+      proteinName: v('proteinName'),
+      alternativeNames: [v('altName1'), v('altName2')],
+      genes: [v('gene1'), v('gene2')],
+      organism: {
+        scientificName: v('scientificName'),
+        commonName: v('commonName'),
+        taxonId: 9606,
+        mnemonic: v('mnemonic'),
+      },
+      length: 393,
+      reviewed: true,
+      annotationScore: 5,
+      proteinExistence: v('proteinExistence'),
+      entryAudit: {
+        entryVersion: 3,
+        lastAnnotationUpdateDate: v('annotationDate'),
+        firstPublicDate: v('publicDate'),
+      },
+      ecNumbers: [v('ec1'), v('ec2')],
+      function: [{ value: v('function'), evidence: EVIDENCE }],
+      catalyticActivity: [
+        {
+          name: v('reaction1'),
+          ecNumber: v('reactionEc'),
+          evidence: [EVIDENCE[1] as string],
+          physiologicalDirections: [
+            { direction: v('direction1') },
+            { direction: v('direction2'), rheaId: 'RHEA:23361' },
+          ],
+        },
+        // Nothing between the name and its direction, so the clause's `;` follows the name itself.
+        { name: v('reaction2'), physiologicalDirections: [{ direction: v('direction3') }] },
+      ],
+      cofactors: [{ name: v('cofactor'), chebiId: 'CHEBI:29105' }],
+      biophysicochemical: [
+        {
+          michaelisConstants: [{ constant: 5.3, unit: v('kmUnit'), substrate: v('substrate') }],
+          maximumVelocities: [{ velocity: 1.2, unit: v('vmaxUnit'), enzyme: v('enzyme') }],
+          kineticsNote: [{ value: v('kineticsNote') }],
+          phDependence: [{ value: v('ph') }],
+          temperatureDependence: [{ value: v('temperature') }],
+          redoxPotential: [{ value: v('redox') }],
+          absorption: { maxNm: 280 },
+          absorptionNote: [{ value: v('absorptionNote') }],
+        },
+      ],
+      sites: [
+        {
+          type: v('siteType'),
+          description: v('siteDescription'),
+          location: { start: 176, end: 176 },
+          ligand: {
+            name: v('ligand'),
+            chebiId: 'CHEBI:29105',
+            label: v('ligandLabel'),
+            note: v('ligandNote'),
+          },
+          ligandPart: { name: v('ligandPart'), chebiId: 'CHEBI:18248' },
+        },
+      ],
+      subcellularLocation: [
+        { location: v('location'), topology: v('topology'), orientation: v('orientation') },
+      ],
+      topology: [
+        {
+          type: v('topologyType'),
+          description: v('topologyDescription'),
+          location: { start: 5, startModifier: v('startModifier'), end: 9 },
+        },
+      ],
+      disease: [
+        {
+          name: v('disease'),
+          diseaseId: 'DI-01537',
+          acronym: v('acronym'),
+          description: v('diseaseDescription'),
+          omimId: '151623',
+          note: v('diseaseNote'),
+          evidence: EVIDENCE,
+        },
+      ],
+      ptms: [{ type: v('ptmType'), description: v('ptm'), location: { start: 15, end: 15 } }],
+      processing: [
+        {
+          type: v('chainType'),
+          description: v('chain'),
+          location: { start: 1, end: 393 },
+          featureId: 'PRO_0000185703',
+        },
+      ],
+      variants: [
+        {
+          location: { start: 26, end: 26 },
+          original: v('original'),
+          variation: v('variation'),
+          featureId: 'VAR_008367',
+          description: v('variant'),
+          evidence: [EVIDENCE[1] as string],
+        },
+      ],
+      mutagenesis: [
+        {
+          location: { start: 30, end: 30 },
+          original: v('mutatedFrom'),
+          variation: v('mutatedTo'),
+          description: v('mutagenesis'),
+        },
+      ],
+      isoforms: [
+        {
+          isoformId: `${accession}-1`,
+          name: v('isoform'),
+          synonyms: [v('synonym1'), v('synonym2')],
+          sequenceStatus: v('sequenceStatus'),
+        },
+      ],
+      domains: [
+        {
+          type: v('domainType'),
+          description: v('domain'),
+          location: { start: 1, end: 10, isoform: `${accession}-2` },
+          featureId: 'VSP_006560',
+        },
+      ],
+      comments: [{ type: v('commentType'), value: v('comment'), molecule: v('commentMolecule') }],
+      interactions: [
+        {
+          partner: 'P04637-2',
+          partnerChain: 'PRO_0000037536',
+          gene: v('partnerGene'),
+          experiments: 3,
+        },
+      ],
+      goTerms: [
+        // A term with no evidence type is followed by the list's `;`.
+        { id: 'GO:0005634', term: v('goTerm1'), aspect: v('aspect1') },
+        {
+          id: 'GO:0006915',
+          term: v('goTerm2'),
+          aspect: v('aspect2'),
+          evidenceType: v('goEvidence'),
+        },
+      ],
+      keywords: [
+        { id: 'KW-0053', name: v('keyword1'), category: v('keywordCategory') },
+        { id: 'KW-0539', name: v('keyword2') },
+      ],
+      xrefs: { [v('xrefDatabase')]: [v('xrefId')] },
+      ensemblGenes: [v('ensemblGene')],
+    };
+  }
+
+  /** Markdown-shaped text every adversarial value carries: emphasis, a link, raw HTML, a pipe, entities, a code span. */
+  const PAYLOAD = '*a* _x_ [a](b) <b>c</b> a|b &amp; `t`';
+
+  /**
+   * Line-start constructs and line-end runs, one pair per record of a batch, so every field meets
+   * each: an ATX opener, a quote, list markers, trailing spaces, a closing `#` run, and an `&amp`
+   * that a following authored `;` would complete into an entity.
+   */
+  const EDGES: [string, string][] = [
+    ['# ', '  '],
+    ['> ', ' ###'],
+    ['- ', '&amp'],
+    ['1. ', ' #'],
+    ['', '&#38'],
+  ];
+
+  /** A batch of one record per EDGES pair and one inactive accession, every string given by `v`. */
+  async function renderBatch(v: (record: number, field: string) => string) {
+    const entries = EDGES.map((_, i) => entryOf(`P0000${i + 1}`, (field) => v(i, field)));
+    getEntriesMock.mockResolvedValue({
+      entries,
+      inactive: [
+        {
+          accession: 'Q99999',
+          reason: v(0, 'reason'),
+          deletedReason: v(1, 'deletedReason'),
+          uniParcId: 'UPI000002ED67',
+        },
+      ],
+    });
+    const result = await runToolContract(getEntry, {
+      accessions: [...entries.map((e) => e.accession), 'Q99999'],
+    });
+    expect(result.isError).toBeFalsy();
+    return { entries, out: result.structuredContent as Out, text: contentText(result) };
+  }
+
+  const row = (accession: string) =>
+    required(
+      markdownShapedRows.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+
+  /** Run the tool through the real service, the batch search answering with these raw rows. */
+  async function viaService(input: Record<string, unknown>, ...rows: object[]) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search' ? upstreamResponse(200, { results: rows }) : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const result = await runToolContract(getEntry, input as never);
+    expect(result.isError).toBeFalsy();
+    const text = contentText(result);
+    return { out: result.structuredContent as Out, text, lines: text.split('\n') };
+  }
+
+  it('writes identifiers and evidence strings as UniProt does, unescaped (characterization)', async () => {
+    const { text } = await renderBatch((_, field) => field);
+    expect(
+      markupIn(text).filter((type) => type !== 'strong_open' && type !== 'code_inline'),
+    ).toEqual([]);
+    const back = readBack(text);
+    for (const id of IDENTIFIERS) {
+      expect(text).toContain(id);
+      expect(back).toContain(id);
+    }
+    expect(text).toContain(
+      '- function (ECO:0000250|UniProtKB:P05708, ECO:0000256|HAMAP-Rule:MF_03183)',
+    );
+  });
+
+  it.each([
+    [
+      'P10635',
+      'variants',
+      'em_open',
+      'in allele CYP2D6*21 and allele CYP2D6*46; dbSNP:rs28371696',
+      '- 26 R→H [VAR_008367]: in allele CYP2D6\\*21 and allele CYP2D6\\*46; dbSNP:rs28371696 (ECO:0000269|PubMed:15469410, ECO:0000269|PubMed:15768052, ECO:0000269|Reference:Ref.6)',
+    ],
+    [
+      'O15488',
+      'catalyticActivity',
+      'link_open',
+      '[1,4-alpha-D-glucosyl](n)-L-tyrosyl-[glycogenin] + UDP-alpha-D-glucose = [1,4-alpha-D-glucosyl](n+1)-L-tyrosyl-[glycogenin] + UDP + H(+)',
+      '- \\[1,4-alpha-D-glucosyl\\](n)-L-tyrosyl-\\[glycogenin\\] + UDP-alpha-D-glucose = \\[1,4-alpha-D-glucosyl\\](n+1)-L-tyrosyl-\\[glycogenin\\] + UDP + H(+) (RHEA:56560) [EC 2.4.1.186] (ECO:0000269|PubMed:9346895, ECO:0000269|PubMed:9857012); physiological direction left-to-right (RHEA:56561) (ECO:0000269|PubMed:9346895, ECO:0000269|PubMed:9857012)',
+    ],
+    [
+      'O75027',
+      'biophysicochemical',
+      'link_open',
+      'Mg-ATP (in the presence of the [2Fe-2S](GS)4 cluster)',
+      '- KM=0.54 mM for Mg-ATP (in the presence of the \\[2Fe-2S\\](GS)4 cluster) (ECO:0000269|PubMed:33157103)',
+    ],
+  ])(
+    'renders %s’s %s as text: no %s, every value read back whole',
+    async (accession, section, markup, value, line) => {
+      const { out, text, lines } = await viaService(
+        { accessions: [accession], sections: [section] },
+        row(accession),
+      );
+      const [entry] = out.succeeded;
+      // structuredContent carries the value as UniProt sent it.
+      expect(stringLeaves(entry)).toContain(value);
+      expect(markupIn(text)).not.toContain(markup);
+      expect(markupIn(text).filter((type) => type !== 'strong_open')).toEqual([]);
+      const back = readBack(text);
+      for (const leaf of stringLeaves(entry)) expect(back).toContain(leaf);
+      expect(lines).toContain(line);
+    },
+  );
+
+  it('renders every value of every field class as text, read back byte for byte, with identifiers as written', async () => {
+    const value = (record: number, field: string) => {
+      const [lead, trail] = EDGES[record] as [string, string];
+      return `${lead}${field} ${PAYLOAD}${trail}`;
+    };
+    const adversarial = await renderBatch(value);
+    const plain = await renderBatch((_, field) => field);
+
+    // structuredContent carries every value as sent; the inactive one's text names its reason.
+    expect(adversarial.out.succeeded).toEqual(adversarial.entries);
+    expect(adversarial.out.failed).toEqual([
+      {
+        accession: 'Q99999',
+        error: `Q99999 is inactive in UniProtKB (${value(0, 'reason')}: ${value(1, 'deletedReason')}). Its sequence survives in UniParc as UPI000002ED67.`,
+      },
+    ]);
+    // No value adds a construct: the parse matches the plain-text batch tag for tag.
+    expect(markupIn(adversarial.text)).toEqual(markupIn(plain.text));
+    expect(tagsOf(renderHtml(adversarial.text))).toEqual(tagsOf(renderHtml(plain.text)));
+    const back = readBack(adversarial.text);
+    const values = [
+      ...stringLeaves(adversarial.out.succeeded),
+      ...adversarial.out.failed.map((f) => f.error),
+    ];
+    expect(values.length).toBeGreaterThan(5 * 60);
+    for (const leaf of values) expect(back).toContain(leaf);
+    // Each heading reads back as the name and accession, whatever the name opens or ends with.
+    for (const entry of adversarial.entries)
+      expect(back.split('\n')).toContain(`${entry.proteinName} (${entry.accession})`);
+    for (const id of IDENTIFIERS) expect(adversarial.text).toContain(id);
+  });
+
+  it('keeps a multi-line value whole: the name under an accession heading, list text inside its item', async () => {
+    const entry: Entry = {
+      ...brca1,
+      proteinName: 'Line one\nLine two ###',
+      function: [{ value: 'first\n- second' }],
+      disease: [{ name: 'Syndrome', description: 'a\n1. b' }],
+      comments: [{ type: 'PTM', value: 'x\n> y' }],
+    };
+    getEntriesMock.mockResolvedValue(batch(entry));
+    const result = await runToolContract(getEntry, { accessions: ['P38398'] });
+    expect(result.structuredContent).toMatchObject({ kind: 'full', succeeded: [entry] });
+    const text = contentText(result);
+    const html = renderHtml(text);
+    expect(html.match(/<h1>.*<\/h1>/g)).toEqual(['<h1>P38398</h1>']);
+    expect(html.match(/<li>/g)).toHaveLength(3);
+    expect(html).not.toContain('<blockquote>');
+    expect(html).not.toContain('<ol>');
+    const back = readBack(text);
+    for (const value of ['Line one\nLine two ###', 'first\n- second', 'a\n1. b', 'x\n> y'])
+      expect(back).toContain(value);
+  });
+
+  it('measures a record over its escaped content[]: one that fits unescaped is outlined, at its escaped size', async () => {
+    const stars = { ...brca1, function: [{ value: '*'.repeat(8_000) }] };
+    getEntriesMock.mockResolvedValue(batch(stars, fullEntry));
+    const listed = await runToolContract(getEntry, { accessions: ['P38398', 'P04637'] });
+    getEntriesMock.mockResolvedValue(batch(stars));
+    // A sections re-call returns the record whole whatever its size: what its one-accession call renders.
+    const whole = await runToolContract(getEntry, {
+      accessions: ['P38398'],
+      sections: ['function'],
+    });
+    const text = contentText(whole);
+    expect(text).toContain(`- ${'\\*'.repeat(8_000)}`);
+    expect(readBack(text)).toContain('*'.repeat(8_000));
+    const bytes = Buffer.byteLength(
+      JSON.stringify({ structuredContent: whole.structuredContent, content: whole.content }),
+      'utf8',
+    );
+    // Each escape adds two JSON bytes, so the record unescaped would have fit.
+    expect(bytes).toBeGreaterThan(24_000);
+    expect(bytes - 2 * 8_000).toBeLessThan(24_000);
+    expect((listed.structuredContent as Out).outlinedEntries).toEqual([
+      { accession: 'P38398', bytes },
+    ]);
   });
 });

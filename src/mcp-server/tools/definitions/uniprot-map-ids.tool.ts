@@ -10,18 +10,32 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
+import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
 import { clampPageSize, countInput, PAGE_SIZE_CAP } from '@/mcp-server/tools/input-limits.js';
-import type { MappingIdentityGap } from '@/services/uniprot/types.js';
+import { inactiveDescription, quoteNotice } from '@/mcp-server/tools/protein-format.js';
 import {
-  describeInactiveInFull,
-  ID_MAPPING_FROM_DBS,
-  ID_MAPPING_TO_DBS,
-  JOB_ID_REGEX,
-} from '@/services/uniprot/types.js';
+  renderUniProtReleases,
+  UniProtReleasesSchema,
+} from '@/mcp-server/tools/release-enrichment.js';
+import { taxonStatusAdvice } from '@/services/uniprot/taxon-status.js';
+import type { IdMappingPage, MappingIdentityGap } from '@/services/uniprot/types.js';
+import { ID_MAPPING_FROM_DBS, ID_MAPPING_TO_DBS, JOB_ID_REGEX } from '@/services/uniprot/types.js';
 import { getUniProtService } from '@/services/uniprot/uniprot-service.js';
 
 /** Mappings per results page when the caller sets no size: about 24 KB with identity and organism names. */
 const DEFAULT_PAGE_SIZE = 100;
+
+/** How the running notice quotes the ticket to re-call with. */
+const TICKET_OPENER = 'ticket "';
+
+/** The notice, with a running job's ticket as a code span an agent can copy back. */
+function renderNotice(notice: string): string {
+  const opener = notice.indexOf(TICKET_OPENER);
+  const start = opener + TICKET_OPENER.length;
+  // A ticket has UniProt's job-id shape, so the next quote closes it.
+  const end = opener === -1 ? -1 : notice.indexOf('"', start);
+  return quoteNotice(notice, end === -1 ? undefined : { start, end });
+}
 
 const FAILED_UPSTREAM =
   'failed upstream (unavailable, rate-limited, or an HTML page instead of JSON)';
@@ -40,6 +54,26 @@ const IDENTITY_GAP_CAUSES: Record<MappingIdentityGap, string> = {
     'UniProt refused the target-identity read (it refuses one for any job above 100,000 mapped IDs).',
 };
 
+const EXACT_NODE_ADVICE =
+  'Mapping tax_id matches an exact taxon node; use uniprot_get_taxonomy to resolve the strain taxon, or omit tax_id for a deliberately global job. Protein search taxonomy filters include descendants.';
+const NO_TAXON_ADVICE =
+  'Check that each ID is a from_db identifier in the form from_db describes; a valid ID can still have no counterpart in to_db.';
+
+/**
+ * The advice an empty results page gives, by its job's taxon filter: with none, check the
+ * IDs; a merged, deleted, or unknown taxon explains the page on its own; an active taxon
+ * gets the exact-node advice, which an unchecked one keeps beside saying so; and a filter
+ * the job details did not let this server read gets both pieces of advice.
+ */
+function emptyPageAdvice(taxon: IdMappingPage['taxon']): string {
+  if (taxon === 'none') return NO_TAXON_ADVICE;
+  if (taxon === undefined)
+    return `The job's taxon filter could not be read, so no taxon status was checked. ${NO_TAXON_ADVICE} ${EXACT_NODE_ADVICE}`;
+  const status = taxonStatusAdvice(taxon, 'tax_id');
+  if (!status) return EXACT_NODE_ADVICE;
+  return status.replacesAdvice ? status.sentence : `${EXACT_NODE_ADVICE} ${status.sentence}`;
+}
+
 const MappingContinuationSchema = z
   .object({
     jobId: z.string().min(1).describe('UniProt ID-mapping job identifier for the completed job.'),
@@ -50,20 +84,26 @@ const MappingContinuationSchema = z
 export const mapIds = tool('uniprot_map_ids', {
   title: 'uniprot-mcp-server: map IDs',
   description:
-    'Translate identifiers across databases via UniProt\'s ID-mapping service — gene names to accessions, accession to PDB / Ensembl / RefSeq / ChEMBL / GeneID, and back. The job runs asynchronously; this tool submits it and polls within a budget. A running job returns status "running" with a ticket; pass that ticket, without submission inputs, to poll the same job for another budget. A completed call returns status "finished" with one results page of up to size mappings (default 100); when continuation is present, pass it, without submission inputs, to fetch the next page without re-submitting or polling the job. A gene name often maps to one reviewed Swiss-Prot accession plus dozens of unreviewed TrEMBL ones, so target UniProtKB-Swiss-Prot (reviewed only) for the usual intent, or UniProtKB to include TrEMBL. Pair a gene-symbol from_db with tax_id to disambiguate species. A row whose UniProtKB target is inactive (merged, demerged, or deleted) carries an inactive marker naming its replacements. Chain the resulting active accessions into uniprot_get_entry.',
+    'Translate identifiers through UniProt\'s ID-mapping service, across every database it covers (from_db and to_db list them all): gene symbols, model-organism and nomenclature IDs such as MGI, FlyBase, and HGNC, Ensembl, RefSeq, PDB, ChEMBL, and others map into UniProtKB accessions, and accessions map out to each of them. The job runs asynchronously; this tool submits it and polls within a budget. A running job returns status "running" with a ticket; pass that ticket, without submission inputs, to poll the same job for another budget. A completed call returns status "finished" with one results page of up to size mappings (default 100); when continuation is present, pass it, without submission inputs, to fetch the next page without re-submitting or polling the job. A gene name often maps to one reviewed Swiss-Prot accession plus dozens of unreviewed TrEMBL ones, so target UniProtKB-Swiss-Prot (reviewed only) for the usual intent, or UniProtKB to include TrEMBL. Pair a gene-symbol from_db with tax_id to disambiguate species; tax_id narrows any source. A row whose UniProtKB target is inactive (merged, demerged, or deleted) carries an inactive marker naming its replacements. Chain the resulting active accessions into uniprot_get_entry.',
   annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
   input: z.object({
     from_db: z
-      .enum(ID_MAPPING_FROM_DBS)
+      .union([
+        z.literal(''),
+        z.enum(ID_MAPPING_FROM_DBS).describe('A database UniProt maps identifiers from.'),
+      ])
       .optional()
       .describe(
-        'Source database. Gene_Name = gene symbol (e.g. TP53; pair with tax_id); UniProtKB_AC-ID = accession or entry name; Ensembl/Ensembl_Protein = ENSG/ENSP; PDB; RefSeq_Nucleotide/RefSeq_Protein = NM_/NP_; ChEMBL; GeneID = NCBI Gene. Required only when submitting a new mapping job; omitted when resuming with a ticket or continuation.',
+        'Source database. Gene_Name = gene symbol (e.g. TP53; pair with tax_id); UniProtKB_AC-ID = UniProtKB accession or entry name; Ensembl/Ensembl_Protein = ENSG/ENSP; Ensembl_Genomes = non-vertebrate gene ID (e.g. Zm00001eb000010); RefSeq_Nucleotide/RefSeq_Protein = NM_/NP_; GeneID = NCBI Gene; MGI and HGNC IDs keep their prefix (MGI:98834, HGNC:11998); FlyBase = FBgn…; Araport = AGI locus (AT1G01010); PDB; ChEMBL. Required only when submitting a new mapping job; omitted when resuming with a ticket or continuation.',
       ),
     to_db: z
-      .enum(ID_MAPPING_TO_DBS)
+      .union([
+        z.literal(''),
+        z.enum(ID_MAPPING_TO_DBS).describe('A database UniProt maps identifiers to.'),
+      ])
       .optional()
       .describe(
-        'Target database. UniProtKB-Swiss-Prot = reviewed accessions only (the usual intent); UniProtKB also includes unreviewed TrEMBL. Required only when submitting a new mapping job; omitted when resuming with a ticket or continuation.',
+        'Target database. UniProtKB-Swiss-Prot = reviewed accessions only (the usual intent); UniProtKB also includes unreviewed TrEMBL; every source maps to both. Every other target maps only from UniProtKB accessions or entry names, except UniParc (also from UniParc, EMBL-GenBank-DDBJ, GI_number, and RefSeq_Protein) and each UniRef level (also from its own cluster IDs). Required only when submitting a new mapping job; omitted when resuming with a ticket or continuation.',
       ),
     ids: z
       .array(
@@ -193,11 +233,16 @@ export const mapIds = tool('uniprot_map_ids', {
       .string()
       .optional()
       .describe(
-        'Status guidance — e.g. that the job is still running or its latest status check failed upstream, that size was above the 500-row page maximum, that no IDs mapped, why target identity is unavailable, or that inactive targets could not be marked on this page.',
+        'Status guidance — e.g. that the job is still running or its latest status check failed upstream, that size was above the 500-row page maximum, that no IDs mapped and what to check (a tax_id that UniProt taxonomy merged, naming the tax_id to retry with, deleted, or has no record of is named as the cause), why target identity is unavailable, or that inactive targets could not be marked on this page.',
       ),
+    uniprotReleases: UniProtReleasesSchema,
   },
   enrichmentTrailer: {
-    unmappedIds: { render: (ids: string[]) => `**Unmapped IDs:** ${ids.join(', ')}` },
+    unmappedIds: {
+      render: (ids: string[]) => `**Unmapped IDs:** ${escapeMarkdownInline(ids.join(', '))}`,
+    },
+    notice: { render: renderNotice },
+    uniprotReleases: { render: renderUniProtReleases },
   },
   errors: [
     {
@@ -226,7 +271,8 @@ export const mapIds = tool('uniprot_map_ids', {
       reason: 'unsupported_db_pair',
       code: JsonRpcErrorCode.ValidationError,
       when: 'The from_db/to_db combination is not supported by the ID-mapping service.',
-      recovery: 'Check the enum values, or route through UniProtKB as an intermediate database.',
+      recovery:
+        'Map the IDs to UniProtKB first, then map the resulting accessions from UniProtKB_AC-ID to the target; to_db names the sources each target accepts.',
     },
     {
       reason: 'invalid_ticket',
@@ -243,9 +289,12 @@ export const mapIds = tool('uniprot_map_ids', {
   ],
 
   async handler(input, ctx) {
+    // A form client sends a database it leaves unset as '': read as omitted.
+    const fromDb = input.from_db || undefined;
+    const toDb = input.to_db || undefined;
     const hasSubmissionInputs =
-      input.from_db !== undefined ||
-      input.to_db !== undefined ||
+      fromDb !== undefined ||
+      toDb !== undefined ||
       input.ids !== undefined ||
       input.tax_id !== undefined;
     if (
@@ -312,24 +361,14 @@ export const mapIds = tool('uniprot_map_ids', {
       }
     } else {
       mode = 'start';
-      if (!input.from_db || !input.to_db || !input.ids?.length) {
+      if (!fromDb || !toDb || !input.ids?.length) {
         throw ctx.fail('missing_inputs');
       }
       try {
-        result = await service.mapIds(
-          input.from_db,
-          input.to_db,
-          input.ids,
-          input.tax_id,
-          pageSize.applied,
-          ctx,
-        );
+        result = await service.mapIds(fromDb, toDb, input.ids, input.tax_id, pageSize.applied, ctx);
       } catch (err) {
         if (err instanceof McpError && err.data?.reason === 'unsupported_db_pair') {
-          throw ctx.fail(
-            'unsupported_db_pair',
-            `Mapping ${input.from_db} → ${input.to_db} is not supported.`,
-          );
+          throw ctx.fail('unsupported_db_pair', `Mapping ${fromDb} → ${toDb} is not supported.`);
         }
         throw err;
       }
@@ -345,8 +384,8 @@ export const mapIds = tool('uniprot_map_ids', {
         ticket: result.ticket,
         mode,
         ...(result.statusCheckFailed ? { statusCheckFailed: true } : {}),
-        ...(input.from_db ? { from: input.from_db } : {}),
-        ...(input.to_db ? { to: input.to_db } : {}),
+        ...(fromDb ? { from: fromDb } : {}),
+        ...(toDb ? { to: toDb } : {}),
       });
       return { status: 'running' as const, ticket: result.ticket };
     }
@@ -361,7 +400,7 @@ export const mapIds = tool('uniprot_map_ids', {
     if (pageSize.notice) notices.push(pageSize.notice);
     if (result.results.length === 0) {
       notices.push(
-        'Completed result page contains no mappings in the target database. Mapping tax_id matches an exact taxon node; use uniprot_get_taxonomy to resolve the strain taxon, or omit tax_id for a deliberately global job. Protein search taxonomy filters include descendants.',
+        `Completed result page contains no mappings in the target database. ${emptyPageAdvice(result.taxon)}`,
       );
     }
     if (result.identityUnavailable)
@@ -376,8 +415,8 @@ export const mapIds = tool('uniprot_map_ids', {
     if (notices.length) ctx.enrich.notice(notices.join(' '));
     ctx.log.info('ID mapping finished', {
       mode,
-      ...(input.from_db ? { from: input.from_db } : {}),
-      ...(input.to_db ? { to: input.to_db } : {}),
+      ...(fromDb ? { from: fromDb } : {}),
+      ...(toDb ? { to: toDb } : {}),
       mapped: result.results.length,
       unmapped: result.failedIds.length,
       hasContinuation: result.continuation !== undefined,
@@ -390,14 +429,20 @@ export const mapIds = tool('uniprot_map_ids', {
     };
   },
 
+  // Mapped IDs come from any database (a PATRIC ID holds a "|") or from the caller, so every
+  // cell and source ID is escaped; the ticket and continuation an agent passes back render
+  // as code spans, and an inactive target's accession is an identifier.
   format: (result) => {
+    const esc = escapeMarkdownInline;
+    const code = (value: string) => markdown().inlineCode(value).build();
     const lines = [`**Status:** ${result.status}`];
     if (result.ticket)
-      lines.push(`**Ticket:** ${result.ticket} (re-call with this to poll the running job)`);
+      lines.push(`**Ticket:** ${code(result.ticket)} (re-call with this to poll the running job)`);
     if (result.status === 'finished') {
       if (result.continuation) {
+        const { jobId, cursor } = result.continuation;
         lines.push(
-          `**Next page:** re-call with continuation {"jobId":"${result.continuation.jobId}","cursor":"${result.continuation.cursor}"}`,
+          `**Next page:** re-call with continuation ${code(JSON.stringify({ jobId, cursor }))}`,
         );
       }
       const results = result.results ?? [];
@@ -420,21 +465,23 @@ export const mapIds = tool('uniprot_map_ids', {
         );
         for (const r of results) {
           const organism = r.organism
-            ? `${r.organism.scientificName ? `${r.organism.scientificName} ` : ''}[taxon ${r.organism.taxonId}]`
+            ? `${r.organism.scientificName ? `${esc(r.organism.scientificName)} ` : ''}[taxon ${r.organism.taxonId}]`
             : '';
           lines.push(
-            `| ${r.from} | ${r.to} | ${r.entryName ?? ''} | ${r.reviewed ?? ''} | ${organism} | ${r.gene ?? ''} |`,
+            `| ${esc(r.from)} | ${esc(r.to)} | ${esc(r.entryName ?? '')} | ${r.reviewed ?? ''} | ${organism} | ${esc(r.gene ?? '')} |`,
           );
         }
       } else {
         lines.push('', '| From | To |', '| --- | --- |');
-        for (const r of results) lines.push(`| ${r.from} | ${r.to} |`);
+        for (const r of results) lines.push(`| ${esc(r.from)} | ${esc(r.to)} |`);
       }
       const inactiveRows = results.filter((r) => r.inactive);
       if (inactiveRows.length) {
         lines.push('', '**Inactive targets** (no entry to fetch):');
         for (const r of inactiveRows) {
-          lines.push(`- ${r.from} → ${describeInactiveInFull({ accession: r.to, ...r.inactive })}`);
+          lines.push(
+            `- ${esc(r.from)} → ${inactiveDescription({ accession: r.to, ...r.inactive })}`,
+          );
         }
       }
     }

@@ -19,11 +19,17 @@ import {
   serviceUnavailable,
 } from '@cyanheads/mcp-ts-core/errors';
 import type { StorageService } from '@cyanheads/mcp-ts-core/storage';
-import type { RequestContext } from '@cyanheads/mcp-ts-core/utils';
+import type { FetchWithTimeoutOptions, RequestContext } from '@cyanheads/mcp-ts-core/utils';
 import { fetchWithTimeout, requestContextService, withRetry } from '@cyanheads/mcp-ts-core/utils';
 import { getServerConfig } from '@/config/server-config.js';
 import { proteomeQuery } from '@/services/uniprot/proteome-query.js';
+import {
+  RELEASE_HEADERS,
+  recordFailedRelease,
+  recordRelease,
+} from '@/services/uniprot/release-log.js';
 import { entryFieldsParam, searchFieldsParam } from '@/services/uniprot/return-fields.js';
+import type { TaxonStatus } from '@/services/uniprot/taxon-status.js';
 import type {
   Biophysicochemical,
   Cofactor,
@@ -49,6 +55,7 @@ import type {
   MappingIdentityGap,
   MappingReadFailure,
   Organism,
+  PhysiologicalDirection,
   ProteinHit,
   Proteome,
   ProteomeProteinPage,
@@ -335,12 +342,20 @@ function boundedSnippet(text: string): string {
   return text.slice(0, end).trim();
 }
 
-/** Collect PubMed/source evidence ids from an evidences[] array. */
+/**
+ * Each evidence of an evidences[] array in UniProt's flat-file form,
+ * `<evidenceCode>|<source>:<id>` (e.g. `ECO:0000250|UniProtKB:P05708`), in
+ * UniProt order. A part UniProt omits stays omitted: no source gives the bare
+ * code, no code gives `source:id`, and an evidence with neither is dropped.
+ */
 function collectEvidence(evidences?: RawEvidence[]): string[] | undefined {
   if (!evidences?.length) return;
   const ids = evidences
-    .map((e) => (e.source && e.id ? `${e.source}:${e.id}` : e.evidenceCode))
-    .filter((v): v is string => Boolean(v));
+    .map((e) => {
+      const reference = e.source && e.id ? `${e.source}:${e.id}` : '';
+      return [e.evidenceCode, reference].filter(Boolean).join('|');
+    })
+    .filter(Boolean);
   return ids.length ? ids : undefined;
 }
 
@@ -366,6 +381,12 @@ type RawComment = {
     reactionCrossReferences?: { database: string; id: string }[];
     evidences?: RawEvidence[];
   };
+  /** On a CATALYTIC ACTIVITY comment: the directions the reaction runs in the cell. */
+  physiologicalReactions?: {
+    directionType: string;
+    reactionCrossReference?: { database: string; id: string };
+    evidences?: RawEvidence[];
+  }[];
   cofactors?: {
     name: string;
     evidences?: RawEvidence[];
@@ -379,6 +400,7 @@ type RawComment = {
     acronym?: string;
     description?: string;
     diseaseCrossReference?: { database: string; id: string };
+    evidences?: RawEvidence[];
   } | null;
   events?: string[];
   isoforms?: {
@@ -470,11 +492,35 @@ function parseInactive(raw: RawInactiveFields): InactiveEntry | undefined {
   };
 }
 
+/** UniProt's `entryAudit`, one key per audit return field (`version` → `entryVersion`, …). */
+type RawEntryAudit = {
+  entryVersion?: number;
+  sequenceVersion?: number;
+  lastAnnotationUpdateDate?: string;
+  lastSequenceUpdateDate?: string;
+  firstPublicDate?: string;
+};
+
+/** The audit keys UniProt sent, in `EntryAudit` order; undefined when it sent none. */
+function normalizeAudit(raw: RawEntryAudit | undefined): Entry['entryAudit'] {
+  const audit = {
+    ...(raw?.entryVersion === undefined ? {} : { entryVersion: raw.entryVersion }),
+    ...(raw?.sequenceVersion === undefined ? {} : { sequenceVersion: raw.sequenceVersion }),
+    ...(raw?.lastAnnotationUpdateDate
+      ? { lastAnnotationUpdateDate: raw.lastAnnotationUpdateDate }
+      : {}),
+    ...(raw?.lastSequenceUpdateDate ? { lastSequenceUpdateDate: raw.lastSequenceUpdateDate } : {}),
+    ...(raw?.firstPublicDate ? { firstPublicDate: raw.firstPublicDate } : {}),
+  };
+  return Object.keys(audit).length ? audit : undefined;
+}
+
 type RawEntry = RawInactiveFields & {
   uniProtkbId: string;
   entryType: string;
   annotationScore?: number;
   proteinExistence?: string;
+  entryAudit?: RawEntryAudit;
   sequence?: { length: number };
   proteinDescription?: {
     recommendedName?: { fullName?: RawValue; ecNumbers?: RawValue[] };
@@ -517,14 +563,49 @@ export class UniProtService {
     return requestContextService.createRequestContext({ operation, parentContext: ctx });
   }
 
-  /** Wrap a fetch+parse pipeline in retry with backoff calibrated for an occasionally rate-limited API. */
-  private withRetry<T>(operation: string, ctx: Context, fn: () => Promise<T>): Promise<T> {
+  /**
+   * Wrap a fetch+parse pipeline in retry with backoff calibrated for an occasionally
+   * rate-limited API. `maxRetries` overrides the framework's default count; a
+   * best-effort read passes 0 for a single attempt.
+   */
+  private withRetry<T>(
+    operation: string,
+    ctx: Context,
+    fn: () => Promise<T>,
+    maxRetries?: number,
+  ): Promise<T> {
     return withRetry(fn, {
       operation,
       context: this.reqCtx(operation, ctx),
       baseDelayMs: 1_000,
       signal: ctx.signal,
+      ...(maxRetries === undefined ? {} : { maxRetries }),
     });
+  }
+
+  /**
+   * Every request to UniProt: `fetchWithTimeout` under `UNIPROT_TIMEOUT_MS` and
+   * `ctx.signal`, recording the release the response names for the call (see
+   * `release-log`) — a non-2xx's too, read off the headers its error carries.
+   */
+  private async request(
+    url: string,
+    reqCtx: RequestContext,
+    ctx: Context,
+    options: Omit<FetchWithTimeoutOptions, 'signal' | 'errorHeaders'> = {},
+  ): Promise<Response> {
+    try {
+      const response = await fetchWithTimeout(url, this.timeoutMs, reqCtx, {
+        ...options,
+        errorHeaders: RELEASE_HEADERS,
+        signal: ctx.signal,
+      });
+      recordRelease(ctx, response.headers);
+      return response;
+    } catch (err) {
+      recordFailedRelease(ctx, err);
+      throw err;
+    }
   }
 
   /** Detect HTML error/maintenance pages returned with a 2xx and throw transient. */
@@ -536,20 +617,29 @@ export class UniProtService {
     }
   }
 
-  /** GET and parse JSON. `cursorSent` marks a request carrying a caller's cursor (see `sanitizeUpstreamError`). */
+  /**
+   * GET and parse JSON. `cursorSent` marks a request carrying a caller's cursor (see
+   * `sanitizeUpstreamError`); `maxRetries` passes through to `withRetry`.
+   */
   private getJson<T>(
     url: string,
     operation: string,
     ctx: Context,
     cursorSent = false,
+    maxRetries?: number,
   ): Promise<{ data: T; response: Response }> {
     const reqCtx = this.reqCtx(operation, ctx);
-    return this.withRetry(operation, ctx, async () => {
-      const response = await fetchWithTimeout(url, this.timeoutMs, reqCtx, { signal: ctx.signal });
-      const text = await response.text();
-      this.guardHtml(text);
-      return { data: JSON.parse(text) as T, response };
-    }).catch((err) => sanitizeUpstreamError(err, operation, cursorSent && !ctx.signal.aborted));
+    return this.withRetry(
+      operation,
+      ctx,
+      async () => {
+        const response = await this.request(url, reqCtx, ctx);
+        const text = await response.text();
+        this.guardHtml(text);
+        return { data: JSON.parse(text) as T, response };
+      },
+      maxRetries,
+    ).catch((err) => sanitizeUpstreamError(err, operation, cursorSent && !ctx.signal.aborted));
   }
 
   /** Parse the opaque forward cursor out of the `Link: rel="next"` header. */
@@ -676,7 +766,7 @@ export class UniProtService {
       if (poll !== 'finished') return stillRunning(jobId, poll);
       return {
         status: 'finished',
-        ...(await this.mappingResults(jobId, size, callCtx, undefined, to)),
+        ...(await this.mappingResults(jobId, size, callCtx, undefined, { to, taxId })),
       };
     });
   }
@@ -796,16 +886,11 @@ export class UniProtService {
 
     const reqCtx = this.reqCtx('uniprot.runMapping', ctx);
     const { data } = await this.withRetry('uniprot.runMapping', ctx, async () => {
-      const response = await fetchWithTimeout(
-        `${this.baseUrl}/idmapping/run`,
-        this.timeoutMs,
-        reqCtx,
-        {
-          method: 'POST',
-          body: form,
-          signal: ctx.signal,
-        },
-      );
+      const response = await this.request(`${this.baseUrl}/idmapping/run`, reqCtx, ctx, {
+        method: 'POST',
+        body: form,
+        errorBodyLimit: MAPPING_ERROR_BODY_BYTES,
+      });
       const text = await response.text();
       this.guardHtml(text);
       return { data: JSON.parse(text) as { jobId?: string; messages?: string[] } };
@@ -844,14 +929,14 @@ export class UniProtService {
     const reqCtx = this.reqCtx(operation, ctx);
     return this.withRetry(operation, ctx, async () => {
       try {
-        const response = await fetchWithTimeout(
+        const response = await this.request(
           `${this.baseUrl}/idmapping/status/${jobId}`,
-          this.timeoutMs,
           reqCtx,
+          ctx,
           {
             redirect: 'manual',
             expectedStatuses: [303],
-            signal: ctx.signal,
+            errorBodyLimit: MAPPING_ERROR_BODY_BYTES,
           },
         );
         const text = await response.text();
@@ -869,7 +954,7 @@ export class UniProtService {
             try {
               parsed = JSON.parse(body);
             } catch {
-              /* Non-JSON failures retain HTTP classification. */
+              /* Non-JSON failures, and an envelope cut at MAPPING_ERROR_BODY_BYTES, retain HTTP classification. */
             }
             if (parsed?.jobStatus === 'ERROR') throw mappingFailure(parsed, jobId, err);
           }
@@ -889,27 +974,34 @@ export class UniProtService {
    * database is unknown) decides which results read runs, and the identity-enriched
    * read replaces the generic one, so both get the per-request `UNIPROT_TIMEOUT_MS`;
    * either one unavailable leaves generic rows, with `identityUnavailable` naming why.
-   * The inactive-target re-read is an extra read, best-effort under `OPTIONAL_READ_MS`.
-   * Every read stays inside the call budget `ctx` carries.
+   * The inactive-target re-read is an extra read, best-effort under `OPTIONAL_READ_MS`,
+   * as is the taxon status a page with no mappings reads for its job's taxon filter
+   * (`taxonStatus`): UniProtKB files entries under a taxon's current ID only, so a merged,
+   * deleted, or unknown taxon ID maps nothing. Every read stays inside the call budget
+   * `ctx` carries. `submitted` names the target and taxon of a job this call submitted;
+   * any other job's come from its details.
    */
   private async mappingResults(
     jobId: string,
     size: number,
     ctx: Context,
     cursor?: string,
-    target?: string,
+    submitted?: { to: string; taxId: number | undefined },
   ): Promise<IdMappingPage> {
     let identityUnavailable: MappingIdentityGap | undefined;
+    let target = submitted?.to;
+    // The job's taxon filter: null when it has none, undefined when it cannot be established.
+    let taxId = submitted ? (submitted.taxId ?? null) : undefined;
     // Tickets and continuations carry no target database. Metadata is optional: never strand a usable job.
-    if (target === undefined) {
+    if (!submitted) {
       try {
-        target = (
-          await this.optionalMappingJson<{ to?: string }>(
-            `${this.baseUrl}/idmapping/details/${jobId}`,
-            'uniprot.mappingDetails',
-            ctx,
-          )
-        ).data.to;
+        const { data: details } = await this.optionalMappingJson<RawMappingDetails>(
+          `${this.baseUrl}/idmapping/details/${jobId}`,
+          'uniprot.mappingDetails',
+          ctx,
+        );
+        target = details.to;
+        taxId = detailsTaxId(details);
         if (target === undefined) identityUnavailable = 'no_target';
       } catch (err) {
         identityUnavailable = `details_${degradedRead(err, ctx.signal)}`;
@@ -980,6 +1072,10 @@ export class UniProtService {
       continuation = { jobId, cursor: nextCursor };
     }
 
+    let taxon: IdMappingPage['taxon'];
+    if (!results.length && taxId !== undefined)
+      taxon = taxId === null ? 'none' : await this.taxonStatus(taxId, ctx);
+
     return {
       results,
       failedIds: data.failedIds ?? [],
@@ -989,6 +1085,7 @@ export class UniProtService {
       ...(identityUnavailable ? { identityUnavailable } : {}),
       ...(continuation ? { continuation } : {}),
       ...(inactiveUnchecked ? { inactiveUnchecked } : {}),
+      ...(taxon ? { taxon } : {}),
     };
   }
 
@@ -999,9 +1096,7 @@ export class UniProtService {
     ctx: Context,
   ): Promise<{ data: T; response: Response }> {
     try {
-      const response = await fetchWithTimeout(url, this.timeoutMs, this.reqCtx(operation, ctx), {
-        signal: ctx.signal,
-      });
+      const response = await this.request(url, this.reqCtx(operation, ctx), ctx);
       const text = await response.text();
       this.guardHtml(text);
       return { data: JSON.parse(text) as T, response };
@@ -1096,15 +1191,18 @@ export class UniProtService {
   /**
    * Fetch a proteome by UPID or taxon ID. Uses the proteome search endpoint
    * (which carries the top-level `proteinCount`, BUSCO report, and genome
-   * assembly that the by-UPID endpoint omits).
+   * assembly that the by-UPID endpoint omits). A taxon with no exact reference
+   * proteome reads one page of its descendant ones: a total of 1 resolves that
+   * proteome, 0 throws `notFound`, more throw `ambiguous_proteome`.
    */
   async getProteome(
-    idOrTaxon: { upid?: string; taxonId?: number },
+    idOrTaxon: { upid: string } | { taxonId: number },
     ctx: Context,
   ): Promise<Proteome> {
-    const query = idOrTaxon.upid
-      ? `(upid:${idOrTaxon.upid})`
-      : `(organism_id:${idOrTaxon.taxonId}) AND (reference:true)`;
+    const query =
+      'upid' in idOrTaxon
+        ? `(upid:${idOrTaxon.upid})`
+        : `(organism_id:${idOrTaxon.taxonId}) AND (reference:true)`;
     const url = new URL(`${this.baseUrl}/proteomes/search`);
     url.searchParams.set('query', query);
     url.searchParams.set('format', 'json');
@@ -1116,45 +1214,31 @@ export class UniProtService {
       ctx,
     );
     let raw = data.results?.[0];
-    if (!raw && !idOrTaxon.upid) {
+    if (!raw && 'taxonId' in idOrTaxon) {
       url.searchParams.set('query', `(taxonomy_id:${idOrTaxon.taxonId}) AND (reference:true)`);
-      url.searchParams.set('size', '5');
-      const descendantPage = await this.getJson<{ results?: RawProteome[] }>(
+      url.searchParams.set('size', String(PROTEOME_CANDIDATE_PAGE));
+      const { data: page, response } = await this.getJson<{ results?: RawProteome[] }>(
         url.toString(),
         'uniprot.getProteome',
         ctx,
       );
-      const candidates = descendantPage.data.results ?? [];
-      let nextPage = this.parseNextLink(descendantPage.response);
-      // A sparse first page cannot establish uniqueness while another page exists.
-      if (candidates.length < 2 && nextPage) {
-        const next = await this.getJson<{ results?: RawProteome[] }>(
-          nextPage,
-          'uniprot.getProteome',
-          ctx,
-        );
-        candidates.push(...(next.data.results ?? []));
-        nextPage = this.parseNextLink(next.response);
-      }
-      if (candidates.length > 1 || nextPage) {
-        const guidance = candidates
-          .map((candidate) => {
-            const proteome = normalizeProteome(candidate);
-            return `${proteome.upid}: taxon ${proteome.organism.taxonId}, ${proteome.organism.scientificName}`;
-          })
-          .join('; ');
-        throw new McpError(
-          JsonRpcErrorCode.InvalidParams,
-          `No exact reference proteome exists for taxon ${idOrTaxon.taxonId}; choose an explicit upid from descendant candidates: ${guidance}.${nextPage ? ` This suggestion list is incomplete; retrieve the next page: ${nextPage}. Narrow taxon_id or choose a listed upid.` : ''}`,
-          { reason: 'ambiguous_proteome', taxonId: idOrTaxon.taxonId },
-        );
-      }
-      raw = candidates[0];
+      const candidates = page.results ?? [];
+      // x-total-results settles uniqueness. Without a numeric total, a page with no next link
+      // holds the whole set, and a page with a next link leaves the count unknown past it.
+      const stated = response.headers.get('x-total-results')?.trim();
+      const total =
+        stated && /^\d+$/.test(stated)
+          ? Number(stated)
+          : this.parseNextLink(response)
+            ? undefined
+            : candidates.length;
+      if (total === 1) raw = candidates[0];
+      else if (total !== 0) throw ambiguousProteome(idOrTaxon.taxonId, candidates, total);
     }
     if (!raw) {
       // A UPID can name a non-reference or excluded proteome; only the taxon path looks for a reference one.
       throw notFound(
-        idOrTaxon.upid
+        'upid' in idOrTaxon
           ? `No proteome found for UPID ${idOrTaxon.upid}.`
           : `No reference proteome found for taxon ${idOrTaxon.taxonId}.`,
         { ...idOrTaxon },
@@ -1195,12 +1279,24 @@ export class UniProtService {
    * Fetch a taxonomy record by NCBI taxon ID. UniProt answers an unknown id with a
    * 404 and an id it cannot parse (past its numeric range) with a 400 carrying the
    * parser's text; both mean no record for that id, so both become `notFound`.
+   *
+   * A merged id answers a 303 to its successor, which `fetchWithTimeout` follows, so
+   * the record served names another taxon and `mergedFrom` names the requested id —
+   * read off the record's `taxonId`, not the redirect, at no extra request. A deleted
+   * id answers its stub, which is never normalized into a record (see `inactiveTaxon`).
+   * `maxRetries` passes through to `withRetry`.
    */
-  async getTaxonById(taxonId: number, ctx: Context): Promise<Taxon> {
+  async getTaxonById(taxonId: number, ctx: Context, maxRetries?: number): Promise<Taxon> {
     const url = `${this.baseUrl}/taxonomy/${taxonId}?format=json`;
+    let data: RawTaxonRow;
     try {
-      const { data } = await this.getJson<RawTaxon>(url, 'uniprot.getTaxonById', ctx);
-      return normalizeTaxon(data);
+      ({ data } = await this.getJson<RawTaxonRow>(
+        url,
+        'uniprot.getTaxonById',
+        ctx,
+        false,
+        maxRetries,
+      ));
     } catch (err) {
       if (
         err instanceof McpError &&
@@ -1209,6 +1305,50 @@ export class UniProtService {
         throw notFound(`No taxonomy record for taxon ID ${taxonId}.`, { taxonId });
       }
       throw err;
+    }
+    // Neither a record (no name) nor a stub (no inactiveReason): the read failed, so say
+    // that rather than guess the taxon inactive or absent.
+    if (!('inactiveReason' in data) && data.scientificName === undefined) {
+      throw serviceUnavailable(
+        `UniProt returned taxon ${taxonId} with neither a name nor an inactive reason.`,
+      );
+    }
+    if (isTaxonStub(data)) throw inactiveTaxon(taxonId, data);
+    const taxon = normalizeTaxon(data);
+    return taxon.taxonId === taxonId ? taxon : { ...taxon, mergedFrom: taxonId };
+  }
+
+  /**
+   * The status of a taxon ID in UniProt taxonomy, read best-effort for the advice an
+   * empty taxon-filtered result gives: one `getTaxonById` attempt, never retried, under
+   * `OPTIONAL_READ_MS`, classified by its outcome's `code` and `data`, never its message.
+   * Any other failure leaves the status `unavailable` rather than failing the caller's
+   * call. An abort of `ctx.signal` — the caller's cancellation, or a deadline the caller
+   * set — propagates as it arrived, whatever its reason.
+   */
+  async taxonStatus(taxonId: number, ctx: Context): Promise<TaxonStatus> {
+    const limit = startDeadline(OPTIONAL_READ_MS);
+    const readCtx = { ...ctx, signal: AbortSignal.any([ctx.signal, limit.signal]) };
+    try {
+      const taxon = await this.getTaxonById(taxonId, readCtx, 0);
+      return taxon.mergedFrom === undefined
+        ? { taxonId, status: 'active' }
+        : { taxonId, status: 'merged', successor: taxon.taxonId };
+    } catch (err) {
+      if (ctx.signal.aborted) throw err;
+      if (err instanceof McpError && err.code === JsonRpcErrorCode.NotFound) {
+        // An unknown ID's not-found carries no inactiveReason; a deleted one's names DELETED.
+        // UniProt redirects every merged ID, so its stub never reaches here as a not-found.
+        const inactiveReason = err.data?.inactiveReason;
+        if (inactiveReason === undefined) return { taxonId, status: 'no_record' };
+        if (inactiveReason === 'DELETED') return { taxonId, status: 'deleted' };
+      }
+      ctx.log.warning('Taxon status could not be established; reporting it unchecked', {
+        taxonId,
+      });
+      return { taxonId, status: 'unavailable' };
+    } finally {
+      limit.clear();
     }
   }
 
@@ -1235,23 +1375,26 @@ export class UniProtService {
     let nextPage: string | undefined = url.toString();
     try {
       while (nextPage) {
-        const page = await this.getJson<{ results?: RawTaxon[] }>(
+        const page = await this.getJson<{ results?: RawTaxonRow[] }>(
           nextPage,
           'uniprot.getTaxonByName',
           lookupCtx,
         );
-        lastPage = page.data.results ?? [];
+        // Inactive taxa are indexed too; a stub names no taxon to match or suggest.
+        lastPage = (page.data.results ?? []).filter((row): row is RawTaxon => !isTaxonStub(row));
         rows.push(...lastPage);
         nextPage = this.parseNextLink(page.response);
       }
     } catch (err) {
       if (ctx.signal.aborted || !deadline.aborted) throw err;
-      const suggestions = lastPage
-        .map((taxon) => `${taxon.taxonId}: ${taxon.scientificName}`)
-        .join('; ');
+      const suggestions = !lastPage.length
+        ? ''
+        : lastPage.length > MAX_LISTED_TAXA
+          ? ` Incomplete suggestions from the last completed page, the first ${MAX_LISTED_TAXA} of its ${lastPage.length} candidates: ${listTaxa(lastPage)}.`
+          : ` Incomplete suggestions from the last completed page: ${listTaxa(lastPage)}.`;
       throw new McpError(
         JsonRpcErrorCode.Timeout,
-        `Taxonomy name matching exceeded its 45-second lookup budget before all candidates were checked. Narrow the name or use taxon_id.${suggestions ? ` Incomplete suggestions from the last completed page: ${suggestions}.` : ''} Continue the candidate search at ${nextPage}.`,
+        `Taxonomy name matching exceeded its 45-second lookup budget before all candidates were checked. Narrow the name or use taxon_id.${suggestions}`,
         { reason: 'incomplete_candidates', name },
         { cause: err },
       );
@@ -1274,26 +1417,34 @@ export class UniProtService {
         );
         const [match] = matches;
         if (match && matches.length === 1) return this.getTaxonById(match.taxonId, lookupCtx);
-        if (matches.length > 1) {
-          const guidance = matches
-            .map((taxon) => `${taxon.taxonId}: ${taxon.scientificName}`)
-            .join('; ');
+        if (matches.length > MAX_LISTED_TAXA) {
           throw new McpError(
             JsonRpcErrorCode.InvalidParams,
-            `Ambiguous taxonomy name "${name}". Choose taxon_id: ${guidance}.`,
+            `Ambiguous taxonomy name "${name}": ${matches.length} taxa share it; the first ${MAX_LISTED_TAXA} (choose taxon_id): ${listTaxa(matches)}. ${NARROW_TAXON_NAME}`,
+            { reason: 'ambiguous_name', name, recovery: { hint: NARROW_TAXON_NAME } },
+          );
+        }
+        if (matches.length > 1) {
+          throw new McpError(
+            JsonRpcErrorCode.InvalidParams,
+            `Ambiguous taxonomy name "${name}". Choose taxon_id: ${listTaxa(matches)}.`,
             { reason: 'ambiguous_name', name },
           );
         }
       }
     }
-    const suggestions = candidates
-      .map((taxon) => `${taxon.taxonId}: ${taxon.scientificName}`)
-      .join('; ');
     if (!candidates.length)
       throw notFound(`No taxonomy record matched the name "${name}".`, { name });
+    if (candidates.length > MAX_LISTED_TAXA) {
+      throw new McpError(
+        JsonRpcErrorCode.NotFound,
+        `No exact taxonomy name matched "${name}". ${candidates.length} taxa match it in part; the first ${MAX_LISTED_TAXA} (use taxon_id): ${listTaxa(candidates)}. ${NARROW_TAXON_NAME}`,
+        { reason: 'no_exact_match', name, recovery: { hint: NARROW_TAXON_NAME } },
+      );
+    }
     throw new McpError(
       JsonRpcErrorCode.NotFound,
-      `No exact taxonomy name matched "${name}". Suggestions (use taxon_id): ${suggestions}.`,
+      `No exact taxonomy name matched "${name}". Suggestions (use taxon_id): ${listTaxa(candidates)}.`,
       { reason: 'no_exact_match', name },
     );
   }
@@ -1425,9 +1576,7 @@ export class UniProtService {
 
     const reqCtx = this.reqCtx('uniprot.getFasta', ctx);
     const { body, finalUrl } = await this.withRetry('uniprot.getFasta', ctx, async () => {
-      const response = await fetchWithTimeout(url.toString(), this.timeoutMs, reqCtx, {
-        signal: ctx.signal,
-      });
+      const response = await this.request(url.toString(), reqCtx, ctx);
       const text = await response.text();
       this.guardHtml(text);
       return { body: text, finalUrl: response.redirected ? response.url : undefined };
@@ -1548,12 +1697,20 @@ export class UniProtService {
         const rhea = reaction.reactionCrossReferences?.find(
           (x) => x.database === 'Rhea' && x.id.startsWith('RHEA:'),
         );
+        const directions = (c.physiologicalReactions ?? []).map<PhysiologicalDirection>((d) => ({
+          direction: d.directionType,
+          ...(d.reactionCrossReference?.database === 'Rhea'
+            ? { rheaId: d.reactionCrossReference.id }
+            : {}),
+          ...evidenceOf(d.evidences),
+        }));
         return [
           {
             name: reaction.name,
             ...(reaction.ecNumber ? { ecNumber: reaction.ecNumber } : {}),
             ...(rhea ? { rheaId: rhea.id } : {}),
             ...rowQualifiers(c, reaction.evidences),
+            ...(directions.length ? { physiologicalDirections: directions } : {}),
           },
         ];
       });
@@ -1602,6 +1759,7 @@ export class UniProtService {
             ...(d.description ? { description: d.description } : {}),
             ...(omim ? { omimId: omim } : {}),
             ...(note ? { note } : {}),
+            ...evidenceOf(d.evidences),
           },
         ];
       });
@@ -1711,6 +1869,7 @@ export class UniProtService {
     // An entry name is ACCESSION-or-mnemonic plus "_" plus the species code (P53_HUMAN).
     const nameSplit = raw.uniProtkbId.lastIndexOf('_');
     const mnemonic = nameSplit > 0 ? raw.uniProtkbId.slice(nameSplit + 1) : '';
+    const entryAudit = normalizeAudit(raw.entryAudit);
 
     return {
       accession: raw.primaryAccession,
@@ -1724,6 +1883,7 @@ export class UniProtService {
       reviewed: raw.entryType === 'UniProtKB reviewed (Swiss-Prot)',
       annotationScore: raw.annotationScore ?? 0,
       proteinExistence: raw.proteinExistence ?? 'unknown',
+      ...(entryAudit ? { entryAudit } : {}),
       ...(ecNumbers.length ? { ecNumbers } : {}),
       ...(fn.length ? { function: fn } : {}),
       ...(catalytic.length ? { catalyticActivity: catalytic } : {}),
@@ -1771,6 +1931,8 @@ type RawProteome = {
   exclusionReasons?: string[];
   taxonomy?: { scientificName: string; commonName?: string; taxonId: number; mnemonic?: string };
   genomeAssembly?: { assemblyId?: string };
+  /** When UniProt last modified the proteome, `YYYY-MM-DD`. */
+  modified?: string;
   proteomeCompletenessReport?: {
     buscoReport?: {
       complete: number;
@@ -1798,6 +1960,110 @@ type RawTaxon = {
   lineage?: { taxonId: number; scientificName: string; commonName?: string; rank?: string }[];
 };
 
+/**
+ * An inactive taxon as UniProt serves it. The by-ID body carries `inactiveReason`:
+ * `DELETED` with `mergedTo: 0`, or `MERGED` naming its successor — the body of a 303
+ * to that successor, which the fetch follows. A taxonomy search projected with
+ * `fields` returns a stub as its `taxonId` alone.
+ */
+type RawTaxonStub = {
+  taxonId: number;
+  scientificName?: never;
+  inactiveReason?: { inactiveReasonType?: string; mergedTo?: number };
+};
+
+type RawTaxonRow = RawTaxon | RawTaxonStub;
+
+/** A taxonomy row is a stub, never a record, when it carries `inactiveReason` or names no taxon. */
+function isTaxonStub(row: RawTaxonRow): row is RawTaxonStub {
+  return 'inactiveReason' in row || row.scientificName === undefined;
+}
+
+/** Most candidate taxa a name-lookup error lists; past it the message states the total instead. */
+const MAX_LISTED_TAXA = 25;
+
+/** The next move, in the message and as the recovery hint, when a candidate list is cut. */
+const NARROW_TAXON_NAME = 'Narrow the name, or pass one of the listed taxon_ids.';
+
+/** `<taxonId>: <scientificName>` for the first `MAX_LISTED_TAXA` candidates, in the order given. */
+function listTaxa(taxa: RawTaxon[]): string {
+  return taxa
+    .slice(0, MAX_LISTED_TAXA)
+    .map((taxon) => `${taxon.taxonId}: ${taxon.scientificName}`)
+    .join('; ');
+}
+
+/**
+ * Descendant reference proteomes a taxon lookup reads, in one page. Every species measured on
+ * release 2026_04 holds at most 9, so a species fits; a broader taxon is narrowed, never paged.
+ */
+export const PROTEOME_CANDIDATE_PAGE = 25;
+
+/**
+ * The `ambiguous_proteome` failure for a taxon with no exact reference proteome and several
+ * descendant ones: the page read, in UniProt's order, in the message and in `data.candidates`,
+ * and `total` in `data.totalCandidates` when established (`undefined`: more follow, count
+ * unknown). `content[]` renders the message and hint, never `data`, so the message names every
+ * listed candidate. A list short of the total sends the caller to a narrower taxon_id.
+ */
+function ambiguousProteome(
+  taxonId: number,
+  rows: RawProteome[],
+  total: number | undefined,
+): McpError {
+  const candidates = rows.map((row) => {
+    const { upid, organism } = normalizeProteome(row);
+    return { upid, taxonId: organism.taxonId, scientificName: organism.scientificName };
+  });
+  const list = candidates
+    .map(
+      (candidate) => `${candidate.upid}: taxon ${candidate.taxonId}, ${candidate.scientificName}`,
+    )
+    .join('; ');
+  const lead = `No exact reference proteome exists for taxon ${taxonId}, but ${total ?? `at least ${candidates.length + 1}`} descendant reference proteomes do;`;
+  const data = {
+    reason: 'ambiguous_proteome',
+    taxonId,
+    ...(total === undefined ? {} : { totalCandidates: total }),
+    candidates,
+  };
+  if (total === candidates.length) {
+    return new McpError(
+      JsonRpcErrorCode.InvalidParams,
+      `${lead} choose an explicit upid: ${list}.`,
+      data,
+    );
+  }
+  const narrow = `Narrow taxon_id to a lower rank (uniprot_get_taxonomy with include_children lists the taxa below taxon ${taxonId}), or re-call with a listed upid.`;
+  return new McpError(
+    JsonRpcErrorCode.InvalidParams,
+    `${lead} the first ${candidates.length}: ${list}. ${narrow}`,
+    { ...data, recovery: { hint: narrow } },
+  );
+}
+
+/**
+ * The `notFound` for a stub served under its own taxon ID. `data.inactiveReason` is
+ * UniProt's reason type (`DELETED` for a deleted taxon), absent on an unknown ID's
+ * not-found, so a caller can tell the two apart without reading the message. A
+ * merged stub served without its redirect names its successor instead of becoming a
+ * record.
+ */
+function inactiveTaxon(taxonId: number, stub: RawTaxonStub): McpError {
+  const type = stub.inactiveReason?.inactiveReasonType;
+  if (type === 'DELETED') {
+    return notFound(`Taxon ${taxonId} was deleted from UniProt taxonomy.`, {
+      taxonId,
+      inactiveReason: type,
+    });
+  }
+  const successor = stub.inactiveReason?.mergedTo ? ` into ${stub.inactiveReason.mergedTo}` : '';
+  return notFound(
+    `Taxon ${taxonId} is inactive in UniProt taxonomy${type ? ` (${type}${successor})` : ''}.`,
+    { taxonId, ...(type ? { inactiveReason: type } : {}) },
+  );
+}
+
 type RawMappingResults = {
   results?: { from: string; to: string | (RawInactiveFields & Partial<RawEntry>) }[];
   /** Job-wide count of inactive UniProtKB targets; absent when there are none. */
@@ -1810,6 +2076,24 @@ type RawMappingStatus = {
   jobStatus?: string;
   errors?: { code?: number; message?: string }[];
 };
+
+/** `/idmapping/details/{jobId}`: the target database, and the job's taxon filter when it has one. */
+type RawMappingDetails = { to?: string; taxId?: unknown };
+
+/**
+ * The taxon filter a job's details name: its taxon ID, `null` when the job has none, or
+ * `undefined` when that cannot be established. UniProt echoes `taxId` as the string the
+ * job was submitted with, unchecked — it accepts `abc`, `0`, and `012` alike — so only a
+ * canonical taxon ID names a taxon; and details naming no target database are no evidence
+ * that the job lacks a taxon.
+ */
+function detailsTaxId(details: RawMappingDetails): number | null | undefined {
+  const { taxId } = details;
+  if (taxId === undefined) return details.to === undefined ? undefined : null;
+  if (typeof taxId !== 'string' || !/^[1-9]\d*$/.test(taxId)) return;
+  const id = Number(taxId);
+  return Number.isSafeInteger(id) ? id : undefined;
+}
 
 /** The target accession of an ID-mapping row: the generic endpoint names it, the uniprotkb one embeds the entry. */
 function targetAccession(to: string | RawInactiveFields): string {
@@ -1834,8 +2118,17 @@ class MappingPageMismatch extends Error {}
 const MAPPING_CALL_BUDGET_MS = 50_000;
 /** The pause between two ID-mapping status checks. */
 const MAPPING_POLL_INTERVAL_MS = 500;
-/** How long the best-effort inactive-target re-read may take. */
+/** How long a best-effort read may take: the inactive-target re-read, or a taxon status lookup. */
 const OPTIONAL_READ_MS = 2_000;
+/**
+ * Bytes of an ID-mapping run or status error body captured whole. Both requests
+ * tell outcomes that share one HTTP status apart by the body (an unsupported pair
+ * from another 400 rejection; a job's terminal `ERROR`, which can relay a proxy's
+ * multi-kilobyte HTML page, from a failing status read), and the framework's
+ * default capture keeps only an excerpt of a body past 500 bytes. A body past
+ * this limit arrives cut, fails to parse, and is classified by its HTTP status.
+ */
+const MAPPING_ERROR_BODY_BYTES = 65_536;
 
 /**
  * The abort reason of this service's own deadlines. Named `TimeoutError`, so
@@ -2068,6 +2361,7 @@ function normalizeFeature(raw: RawFeature): Feature {
     ...(raw.description ? { description: raw.description } : {}),
     location: normalizeLocation(raw.location),
     ...(raw.featureId ? { featureId: raw.featureId } : {}),
+    ...evidenceOf(raw.evidences),
   };
 }
 
@@ -2248,6 +2542,7 @@ function normalizeVariant(raw: RawFeature): Variant {
     ...(original ? { original } : {}),
     ...(variation ? { variation } : {}),
     ...(raw.featureId ? { featureId: raw.featureId } : {}),
+    ...evidenceOf(raw.evidences),
   };
 }
 
@@ -2295,6 +2590,7 @@ function normalizeProteome(raw: RawProteome): Proteome {
         }
       : {}),
     ...(raw.genomeAssembly?.assemblyId ? { genomeAssembly: raw.genomeAssembly.assemblyId } : {}),
+    ...(raw.modified ? { modified: raw.modified } : {}),
   };
 }
 

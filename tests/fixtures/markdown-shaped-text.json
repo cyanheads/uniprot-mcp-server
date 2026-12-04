@@ -1,0 +1,2042 @@
+{
+  "results": [
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P10635",
+      "uniProtkbId": "CP2D6_HUMAN",
+      "entryAudit": {
+        "firstPublicDate": "1989-07-01",
+        "lastAnnotationUpdateDate": "2026-11-04",
+        "lastSequenceUpdateDate": "2005-12-20",
+        "entryVersion": 246,
+        "sequenceVersion": 2
+      },
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000303",
+                "source": "PubMed",
+                "id": "18698000"
+              }
+            ],
+            "value": "Cytochrome P450 2D6"
+          },
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "18698000"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "21289075"
+                }
+              ],
+              "value": "1.14.14.-"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "CYPIID6"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "21576599"
+                }
+              ],
+              "value": "Cholesterol 25-hydroxylase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Cytochrome P450-DB1"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Debrisoquine 4-hydroxylase"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000303",
+                "source": "PubMed",
+                "id": "21289075"
+              },
+              {
+                "evidenceCode": "ECO:0000312",
+                "source": "HGNC",
+                "id": "HGNC:2625"
+              }
+            ],
+            "value": "CYP2D6"
+          },
+          "synonyms": [
+            {
+              "value": "CYP2DL1"
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 5,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 5,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*87; dbSNP:rs773790593",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs773790593"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072764",
+          "alternativeSequence": {
+            "originalSequence": "A",
+            "alternativeSequences": ["V"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 11,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 11,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*35; dbSNP:rs769258",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs769258"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_008366",
+          "alternativeSequence": {
+            "originalSequence": "V",
+            "alternativeSequences": ["M"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 25,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 25,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs138417770",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs138417770"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072765",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["Q"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 26,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 26,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*21 and allele CYP2D6*46; dbSNP:rs28371696",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371696"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15768052"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "Reference",
+              "id": "Ref.6"
+            }
+          ],
+          "featureId": "VAR_008367",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["H"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 28,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 28,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*22; dbSNP:rs138100349",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs138100349"
+            }
+          ],
+          "featureId": "VAR_008368",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["C"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 34,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 34,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*10 and allele CYP2D6*14; poor debrisquone metabolism; dbSNP:rs1065852",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1065852"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "8287064"
+            }
+          ],
+          "featureId": "VAR_008336",
+          "alternativeSequence": {
+            "originalSequence": "P",
+            "alternativeSequences": ["S"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 42,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 42,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*12; impaired metabolism of sparteine; dbSNP:rs5030862",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs5030862"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "8655150"
+            }
+          ],
+          "featureId": "VAR_001256",
+          "alternativeSequence": {
+            "originalSequence": "G",
+            "alternativeSequences": ["R"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 85,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 85,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*23; dbSNP:rs267608310",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs267608310"
+            }
+          ],
+          "featureId": "VAR_008369",
+          "alternativeSequence": {
+            "originalSequence": "A",
+            "alternativeSequences": ["V"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 91,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 91,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs28371703",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371703"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_024720",
+          "alternativeSequence": {
+            "originalSequence": "L",
+            "alternativeSequences": ["M"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 94,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 94,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs28371704",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371704"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_024721",
+          "alternativeSequence": {
+            "originalSequence": "H",
+            "alternativeSequences": ["R"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 104,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 104,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*88; dbSNP:rs76187628",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs76187628"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072766",
+          "alternativeSequence": {
+            "originalSequence": "V",
+            "alternativeSequences": ["A"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 107,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 107,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*17; poor debrisquone metabolism; dbSNP:rs28371706",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371706"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "8971426"
+            }
+          ],
+          "featureId": "VAR_008337",
+          "alternativeSequence": {
+            "originalSequence": "T",
+            "alternativeSequences": ["I"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 120,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 120,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs1135822",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1135822"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_024722",
+          "alternativeSequence": {
+            "originalSequence": "F",
+            "alternativeSequences": ["I"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 142,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 142,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*89; >90% decrease of monooxygenase activity towards dextromethorphan and bufuralol; dbSNP:rs375135093",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs375135093"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072767",
+          "alternativeSequence": {
+            "originalSequence": "L",
+            "alternativeSequences": ["S"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 147,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 147,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*90; dbSNP:rs569229126",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs569229126"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072768",
+          "alternativeSequence": {
+            "originalSequence": "K",
+            "alternativeSequences": ["R"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 155,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 155,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*45A, allele CYP2D6*45B and allele CYP2D6*46; dbSNP:rs28371710",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371710"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15768052"
+            }
+          ],
+          "featureId": "VAR_024723",
+          "alternativeSequence": {
+            "originalSequence": "E",
+            "alternativeSequences": ["K"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 161,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 161,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*91",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072769",
+          "alternativeSequence": {
+            "originalSequence": "C",
+            "alternativeSequences": ["S"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 164,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 164,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs748617946 and dbSNP:rs2146938189",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs2146938189"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072770",
+          "alternativeSequence": {
+            "originalSequence": "F",
+            "alternativeSequences": ["L"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 169,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 169,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*14; poor debrisquone metabolism; dbSNP:rs5030865",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs5030865"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "10064570"
+            }
+          ],
+          "featureId": "VAR_008338",
+          "alternativeSequence": {
+            "originalSequence": "G",
+            "alternativeSequences": ["R"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 212,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 212,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*6B and allele CYP2D6*6C; dbSNP:rs5030866",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs5030866"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "7868129"
+            }
+          ],
+          "featureId": "VAR_008339",
+          "alternativeSequence": {
+            "originalSequence": "G",
+            "alternativeSequences": ["E"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 215,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 215,
+              "modifier": "EXACT"
+            }
+          },
+          "description": ">90% decrease of monooxygenase activity towards dextromethorphan and bufuralol; dbSNP:rs567606867",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs567606867"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072771",
+          "alternativeSequence": {
+            "originalSequence": "E",
+            "alternativeSequences": ["K"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 219,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 219,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs371793722",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs371793722"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072772",
+          "alternativeSequence": {
+            "originalSequence": "F",
+            "alternativeSequences": ["S"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 231,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 231,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs17002853",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs17002853"
+            }
+          ],
+          "featureId": "VAR_045679",
+          "alternativeSequence": {
+            "originalSequence": "L",
+            "alternativeSequences": ["P"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 237,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 237,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*33; dbSNP:rs28371717",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371717"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_008370",
+          "alternativeSequence": {
+            "originalSequence": "A",
+            "alternativeSequences": ["S"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 249,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 249,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*93; >90% decrease of monooxygenase activity towards dextromethorphan and bufuralol",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072773",
+          "alternativeSequence": {
+            "originalSequence": "T",
+            "alternativeSequences": ["P"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 281,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 281,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*9",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "1844820"
+            }
+          ],
+          "featureId": "VAR_008347",
+          "alternativeSequence": {}
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 296,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 296,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*2, allele CYP2D6*12, allele CYP2D6*14, allele CYP2D6*17, allele CYP2D6*45A, allele CYP2D6*45B and allele CYP2D6*46; significantly reduced monooxygenase activity toward anandamide; slight decrease of monooxygenase activity towards bufuralol; dbSNP:rs16947",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs16947"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "10591208"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15489334"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15768052"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "21289075"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_008340",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["C"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 297,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 297,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*24; dbSNP:rs949717872",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs949717872"
+            }
+          ],
+          "featureId": "VAR_008371",
+          "alternativeSequence": {
+            "originalSequence": "I",
+            "alternativeSequences": ["L"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 300,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 300,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs1058170",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1058170"
+            }
+          ],
+          "featureId": "VAR_045680",
+          "alternativeSequence": {
+            "originalSequence": "A",
+            "alternativeSequences": ["G"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 311,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 311,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs1135830",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1135830"
+            }
+          ],
+          "featureId": "VAR_014633",
+          "alternativeSequence": {
+            "originalSequence": "S",
+            "alternativeSequences": ["L"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 324,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 324,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*7; loss of activity; dbSNP:rs5030867",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs5030867"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "7845481"
+            }
+          ],
+          "featureId": "VAR_008348",
+          "alternativeSequence": {
+            "originalSequence": "H",
+            "alternativeSequences": ["P"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 327,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 327,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs2146932631",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs2146932631"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072774",
+          "alternativeSequence": {
+            "originalSequence": "V",
+            "alternativeSequences": ["M"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 329,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 329,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs3915951",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs3915951"
+            }
+          ],
+          "featureId": "VAR_059150",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["L"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 336,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 336,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs745746329",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs745746329"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072775",
+          "alternativeSequence": {
+            "originalSequence": "D",
+            "alternativeSequences": ["N"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 337,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 337,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*94; dbSNP:rs748712690",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs748712690"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072776",
+          "alternativeSequence": {
+            "originalSequence": "D",
+            "alternativeSequences": ["G"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 342,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 342,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs750996195",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs750996195"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072777",
+          "alternativeSequence": {
+            "originalSequence": "V",
+            "alternativeSequences": ["M"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 343,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 343,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*25; dbSNP:rs267608295",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs267608295"
+            }
+          ],
+          "featureId": "VAR_008372",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["G"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 344,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 344,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs76088846",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs76088846"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072778",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["Q"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 365,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 365,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs1058172",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1058172"
+            }
+          ],
+          "featureId": "VAR_045681",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["H"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 369,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 369,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*26",
+          "featureId": "VAR_008373",
+          "alternativeSequence": {
+            "originalSequence": "I",
+            "alternativeSequences": ["T"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 373,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 373,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs61737946",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs61737946"
+            }
+          ],
+          "featureId": "VAR_059151",
+          "alternativeSequence": {
+            "originalSequence": "G",
+            "alternativeSequences": ["S"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 410,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 410,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*27; dbSNP:rs769157652",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs769157652"
+            }
+          ],
+          "featureId": "VAR_008374",
+          "alternativeSequence": {
+            "originalSequence": "E",
+            "alternativeSequences": ["K"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 418,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 418,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs28371733",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371733"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_024724",
+          "alternativeSequence": {
+            "originalSequence": "E",
+            "alternativeSequences": ["K"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 440,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 440,
+              "modifier": "EXACT"
+            }
+          },
+          "description": ">90% decrease of monooxygenase activity towards dextromethorphan and bufuralol; dbSNP:rs777560972",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs777560972"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072779",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["C"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 457,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 457,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*97",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072780",
+          "alternativeSequence": {
+            "originalSequence": "F",
+            "alternativeSequences": ["L"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 463,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 463,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*98",
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072781",
+          "alternativeSequence": {
+            "originalSequence": "H",
+            "alternativeSequences": ["D"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 469,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 469,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs1135833",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1135833"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_024725",
+          "alternativeSequence": {
+            "originalSequence": "P",
+            "alternativeSequences": ["A"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 478,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 478,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs28371735",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs28371735"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            }
+          ],
+          "featureId": "VAR_024726",
+          "alternativeSequence": {
+            "originalSequence": "H",
+            "alternativeSequences": ["Y"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 486,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 486,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in allele CYP2D6*2, allele CYP2D6*10, allele CYP2D6*12, allele CYP2D6*14, allele CYP2D6*17, allele CYP2D6*45A, allele CYP2D6*45B and allele CYP2D6*46; impaired metabolism of sparteine; dbSNP:rs1135840",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs1135840"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "10591208"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15469410"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15489334"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "15768052"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            },
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "8287064"
+            }
+          ],
+          "featureId": "VAR_008341",
+          "alternativeSequence": {
+            "originalSequence": "S",
+            "alternativeSequences": ["T"]
+          }
+        },
+        {
+          "type": "Natural variant",
+          "location": {
+            "start": {
+              "value": 497,
+              "modifier": "EXACT"
+            },
+            "end": {
+              "value": 497,
+              "modifier": "EXACT"
+            }
+          },
+          "description": "in dbSNP:rs370580423",
+          "featureCrossReferences": [
+            {
+              "database": "dbSNP",
+              "id": "rs370580423"
+            }
+          ],
+          "evidences": [
+            {
+              "evidenceCode": "ECO:0000269",
+              "source": "PubMed",
+              "id": "25469868"
+            }
+          ],
+          "featureId": "VAR_072782",
+          "alternativeSequence": {
+            "originalSequence": "R",
+            "alternativeSequences": ["C"]
+          }
+        }
+      ],
+      "sequence": {
+        "length": 497
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI000015772B"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "O15488",
+      "uniProtkbId": "GLYG2_HUMAN",
+      "entryAudit": {
+        "firstPublicDate": "2000-05-30",
+        "lastAnnotationUpdateDate": "2026-11-04",
+        "lastSequenceUpdateDate": "2007-03-20",
+        "entryVersion": 215,
+        "sequenceVersion": 2
+      },
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "Glycogenin-2"
+          },
+          "shortNames": [
+            {
+              "value": "GN-2"
+            },
+            {
+              "value": "GN2"
+            }
+          ],
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9346895"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9857012"
+                }
+              ],
+              "value": "2.4.1.186"
+            }
+          ]
+        }
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "GYG2"
+          }
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "L-tyrosyl-[glycogenin] + UDP-alpha-D-glucose = alpha-D-glucosyl-L-tyrosyl-[glycogenin] + UDP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:23360"
+              },
+              {
+                "database": "Rhea",
+                "id": "RHEA-COMP:14604"
+              },
+              {
+                "database": "Rhea",
+                "id": "RHEA-COMP:14605"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:46858"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58223"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58885"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:140573"
+              }
+            ],
+            "ecNumber": "2.4.1.186",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "9346895"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "9857012"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:23361"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9346895"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9857012"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "[1,4-alpha-D-glucosyl](n)-L-tyrosyl-[glycogenin] + UDP-alpha-D-glucose = [1,4-alpha-D-glucosyl](n+1)-L-tyrosyl-[glycogenin] + UDP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:56560"
+              },
+              {
+                "database": "Rhea",
+                "id": "RHEA-COMP:14606"
+              },
+              {
+                "database": "Rhea",
+                "id": "RHEA-COMP:14607"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58223"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58885"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:140574"
+              }
+            ],
+            "ecNumber": "2.4.1.186",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "9346895"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "9857012"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:56561"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9346895"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9857012"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sequence": {
+        "length": 501
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI000049E10B"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "O75027",
+      "uniProtkbId": "ABCB7_HUMAN",
+      "entryAudit": {
+        "firstPublicDate": "1998-12-15",
+        "lastAnnotationUpdateDate": "2026-11-04",
+        "lastSequenceUpdateDate": "2000-12-01",
+        "entryVersion": 220,
+        "sequenceVersion": 2
+      },
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000305"
+              }
+            ],
+            "value": "Iron-sulfur clusters transporter ABCB7, mitochondrial"
+          }
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ],
+              "value": "ATP-binding cassette sub-family B member 7, mitochondrial"
+            }
+          },
+          {
+            "fullName": {
+              "value": "ATP-binding cassette transporter 7"
+            },
+            "shortNames": [
+              {
+                "value": "ABC transporter 7 protein"
+              }
+            ]
+          }
+        ],
+        "flag": "Precursor"
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000312",
+                "source": "HGNC",
+                "id": "HGNC:48"
+              }
+            ],
+            "value": "ABCB7"
+          },
+          "synonyms": [
+            {
+              "value": "ABC7"
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "BIOPHYSICOCHEMICAL PROPERTIES",
+          "kineticParameters": {
+            "michaelisConstants": [
+              {
+                "constant": 5.3,
+                "unit": "mM",
+                "substrate": "Mg-ATP",
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "33157103"
+                  }
+                ]
+              },
+              {
+                "constant": 0.54,
+                "unit": "mM",
+                "substrate": "Mg-ATP (in the presence of the [2Fe-2S](GS)4 cluster)",
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "33157103"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "sequence": {
+        "length": 752
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0000125116"
+      }
+    }
+  ]
+}

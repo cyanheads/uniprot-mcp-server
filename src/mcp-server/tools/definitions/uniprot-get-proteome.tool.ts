@@ -2,7 +2,7 @@
  * @fileoverview uniprot_get_proteome — a proteome by UPID, or an organism's
  *   reference proteome by taxon ID (exactly one). Returns metadata inline (type
  *   and any exclusion reasons, protein and gene counts, reviewed/unreviewed/isoform
- *   counts, CPD status, BUSCO completeness, genome assembly) and, when
+ *   counts, CPD status, BUSCO completeness, genome assembly, last-modified date) and, when
  *   include_proteins is set, an opt-in cursor-paginated, capped protein list with
  *   truncation disclosure.
  * @module mcp-server/tools/definitions/uniprot-get-proteome
@@ -10,16 +10,38 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
+import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { activeServerConfig, getServerConfig } from '@/config/server-config.js';
 import { clampPageSize, countInput, PAGE_SIZE_CAP } from '@/mcp-server/tools/input-limits.js';
-import { lengthLabel, moleculeLabel } from '@/mcp-server/tools/protein-format.js';
+import { lengthLabel, moleculeLabel, quoteNotice } from '@/mcp-server/tools/protein-format.js';
+import {
+  renderUniProtReleases,
+  UniProtReleasesSchema,
+} from '@/mcp-server/tools/release-enrichment.js';
 import { proteomeQuery } from '@/services/uniprot/proteome-query.js';
 import { queryCursor } from '@/services/uniprot/query-cursor.js';
+import { taxonStatusAdvice } from '@/services/uniprot/taxon-status.js';
 import type { ProteomeProteinPage } from '@/services/uniprot/types.js';
 import { unbalancedParenthesis } from '@/services/uniprot/types.js';
-import { getUniProtService, isCursorRejection } from '@/services/uniprot/uniprot-service.js';
+import {
+  getUniProtService,
+  isCursorRejection,
+  PROTEOME_CANDIDATE_PAGE,
+} from '@/services/uniprot/uniprot-service.js';
 
 const UPID_REGEX = /^UP[0-9]{9}$/;
+
+/** How the handler's no-match sentence opens when it quotes the caller's filter. */
+const FILTER_OPENER = 'No proteins matched the filter "';
+
+/** The notice, with the caller's filter in its no-match sentence as a code span an agent can copy back. */
+function renderNotice(notice: string): string {
+  const opener = notice.indexOf(FILTER_OPENER);
+  const start = opener + FILTER_OPENER.length;
+  // The filter's closing quote is the notice's last `".`: no sentence after it holds one.
+  const end = notice.lastIndexOf('".');
+  return quoteNotice(notice, opener !== -1 && end >= start ? { start, end } : undefined);
+}
 
 const ProteinHitSchema = z
   .object({
@@ -66,7 +88,7 @@ const ProteinHitSchema = z
 export const getProteome = tool('uniprot_get_proteome', {
   title: 'uniprot-mcp-server: get proteome',
   description:
-    'Fetch a proteome by UPID (e.g. "UP000005640"), which can name a reference, non-reference, or excluded proteome, or the reference proteome for an organism by NCBI taxon ID (e.g. 9606) — provide exactly one. Returns metadata inline: proteome type (with UniProt\'s reasons when excluded), total protein count, gene count, reviewed, unreviewed, and additional isoform protein counts, Complete Proteome Detector (CPD) status, BUSCO completeness (score, complete/fragmented/missing counts, lineage dataset), and the genome assembly accession. UniProt computes the gene count and the reviewed, unreviewed, and isoform counts for reference proteomes only, so they are omitted elsewhere. The protein set is opt-in via include_proteins (it is large) and returns a capped page with a forward cursor; narrow it with the query filter (UniProtKB Lucene syntax) for a subset. Resolve an organism name to a taxon ID first with uniprot_get_taxonomy.',
+    'Fetch a proteome by UPID (e.g. "UP000005640"), which can name a reference, non-reference, or excluded proteome, or the reference proteome for an organism by NCBI taxon ID (e.g. 9606) — provide exactly one. Returns metadata inline: proteome type (with UniProt\'s reasons when excluded), total protein count, gene count, reviewed, unreviewed, and additional isoform protein counts, Complete Proteome Detector (CPD) status, BUSCO completeness (score, complete/fragmented/missing counts, lineage dataset), the genome assembly accession, and the date UniProt last modified the proteome. UniProt computes the gene count and the reviewed, unreviewed, and isoform counts for reference proteomes only, so they are omitted elsewhere. The protein set is opt-in via include_proteins (it is large) and returns a capped page with a forward cursor; narrow it with the query filter (UniProtKB Lucene syntax) for a subset. Resolve an organism name to a taxon ID first with uniprot_get_taxonomy.',
   annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
   input: z.object({
     upid: z
@@ -88,7 +110,7 @@ export const getProteome = tool('uniprot_get_proteome', {
       .positive()
       .optional()
       .describe(
-        'NCBI taxon ID, e.g. 9606 for human. Prefers an exact reference proteome; otherwise resolves a unique descendant reference, or returns candidate UPIDs and taxon IDs for explicit selection. Provide this OR upid, not both.',
+        `NCBI taxon ID, e.g. 9606 for human. Prefers an exact reference proteome; otherwise resolves a unique descendant reference proteome, or fails ambiguous_proteome listing up to ${PROTEOME_CANDIDATE_PAGE} descendant candidates (UPID, taxon ID, name) with their total; past ${PROTEOME_CANDIDATE_PAGE}, pass a lower-rank taxon_id instead. Provide this OR upid, not both.`,
       ),
     include_proteins: z
       .boolean()
@@ -195,6 +217,12 @@ export const getProteome = tool('uniprot_get_proteome', {
           .string()
           .optional()
           .describe('Genome assembly accession, e.g. "GCA_000001405.29". Omitted when none.'),
+        modified: z
+          .string()
+          .optional()
+          .describe(
+            'When UniProt last modified the proteome, YYYY-MM-DD, e.g. "2026-07-07". Omitted when UniProt sends none.',
+          ),
       })
       .describe('Proteome metadata.'),
     proteins: z
@@ -226,15 +254,19 @@ export const getProteome = tool('uniprot_get_proteome', {
       .describe(
         'Guidance: the requested and applied size when size was above the 500-row page maximum; how to reach the rest when the protein page was capped (walk the cursor or narrow with the query filter); or that no protein matched.',
       ),
+    uniprotReleases: UniProtReleasesSchema,
+  },
+  enrichmentTrailer: {
+    notice: { render: renderNotice },
+    uniprotReleases: { render: renderUniProtReleases },
   },
   errors: [
     {
       reason: 'ambiguous_proteome',
       code: JsonRpcErrorCode.InvalidParams,
       thrownBy: 'service',
-      when: 'Multiple descendant reference proteomes exist or candidate pages remain.',
-      recovery:
-        'Choose an explicit upid from the candidate names and taxon IDs in the message, or retrieve its next-page link.',
+      when: `The taxon has no exact reference proteome and more than one descendant does. The message and error.data.candidates (upid, taxonId, scientificName) list up to ${PROTEOME_CANDIDATE_PAGE} in UniProt's order, and error.data.totalCandidates counts them all (absent when UniProt states no total); when more exist than are listed, the message and recovery name a narrower taxon_id instead.`,
+      recovery: 'Re-call with upid set to one of the candidates the message lists.',
     },
     {
       reason: 'missing_identifier',
@@ -252,7 +284,7 @@ export const getProteome = tool('uniprot_get_proteome', {
     {
       reason: 'not_found',
       code: JsonRpcErrorCode.NotFound,
-      when: 'No proteome has the UPID, or the taxon has no reference proteome.',
+      when: 'No proteome has the UPID, or the taxon has no reference proteome; for a taxon ID the message adds whether UniProt taxonomy merged it (the recovery then names the taxon_id to retry with), deleted it, or has no record of it, or that its status could not be checked.',
       recovery:
         'Check the UPID. For a taxon ID with no reference proteome, re-call with a parent taxon ID from its uniprot_get_taxonomy lineage to list the reference proteomes of related organisms.',
     },
@@ -295,10 +327,16 @@ export const getProteome = tool('uniprot_get_proteome', {
     try {
       proteome = await service.getProteome(target, ctx);
     } catch (err) {
-      if (err instanceof McpError && err.code === JsonRpcErrorCode.NotFound) {
-        throw ctx.fail('not_found', err.message);
-      }
-      throw err;
+      if (!(err instanceof McpError && err.code === JsonRpcErrorCode.NotFound)) throw err;
+      if (!('taxonId' in target)) throw ctx.fail('not_found', err.message);
+      // A merged, deleted, or unknown taxon holds no proteome, so its status replaces the
+      // parent-taxon advice; an unchecked status keeps that advice.
+      const taxon = taxonStatusAdvice(await service.taxonStatus(target.taxonId, ctx), 'taxon_id');
+      throw ctx.fail(
+        'not_found',
+        taxon ? `${err.message} ${taxon.sentence}` : err.message,
+        taxon?.replacesAdvice ? { recovery: { hint: taxon.sentence } } : undefined,
+      );
     }
 
     if (!input.include_proteins) {
@@ -366,11 +404,14 @@ export const getProteome = tool('uniprot_get_proteome', {
     return { proteome, proteins: page.proteins };
   },
 
+  // UniProt text is escaped per value (a joined list as one value), so content[] reads back
+  // as structuredContent does; the UPID, accessions, and taxon IDs are identifiers.
   format: (result) => {
+    const esc = escapeMarkdownInline;
     const p = result.proteome;
     const lines = [
-      `# ${p.organism.scientificName}${p.organism.commonName ? ` (${p.organism.commonName})` : ''} — ${p.upid}`,
-      `**Type:** ${p.proteomeType}${p.exclusionReasons?.length ? ` (${p.exclusionReasons.join('; ')})` : ''} · **Proteins:** ${p.proteinCount} · **Taxon:** ${p.organism.taxonId}${p.organism.mnemonic ? ` (${p.organism.mnemonic})` : ''}`,
+      `# ${esc(p.organism.scientificName)}${p.organism.commonName ? ` (${esc(p.organism.commonName)})` : ''} — ${p.upid}`,
+      `**Type:** ${esc(p.proteomeType)}${p.exclusionReasons?.length ? ` (${esc(p.exclusionReasons.join('; '))})` : ''} · **Proteins:** ${p.proteinCount} · **Taxon:** ${p.organism.taxonId}${p.organism.mnemonic ? ` (${esc(p.organism.mnemonic)})` : ''}`,
     ];
     // Each count renders on its own: a real 0 (E. coli's unreviewed count) shows as 0.
     const counts = [
@@ -386,25 +427,26 @@ export const getProteome = tool('uniprot_get_proteome', {
         : undefined,
     ].filter((part) => part !== undefined);
     if (counts.length) lines.push(counts.join(' · '));
-    if (p.genomeAssembly) lines.push(`**Genome assembly:** ${p.genomeAssembly}`);
+    if (p.genomeAssembly) lines.push(`**Genome assembly:** ${esc(p.genomeAssembly)}`);
     if (p.busco) {
       lines.push(
-        `**BUSCO:** ${p.busco.score != null ? `${p.busco.score}% complete` : 'completeness'} (${p.busco.lineageDb ?? 'lineage n/a'}) — complete ${p.busco.complete} (single ${p.busco.completeSingle}, duplicated ${p.busco.completeDuplicated}), fragmented ${p.busco.fragmented}, missing ${p.busco.missing} of ${p.busco.total}`,
+        `**BUSCO:** ${p.busco.score != null ? `${p.busco.score}% complete` : 'completeness'} (${p.busco.lineageDb !== undefined ? esc(p.busco.lineageDb) : 'lineage n/a'}) — complete ${p.busco.complete} (single ${p.busco.completeSingle}, duplicated ${p.busco.completeDuplicated}), fragmented ${p.busco.fragmented}, missing ${p.busco.missing} of ${p.busco.total}`,
       );
     }
-    if (p.cpdStatus) lines.push(`**CPD status:** ${p.cpdStatus}`);
+    if (p.cpdStatus) lines.push(`**CPD status:** ${esc(p.cpdStatus)}`);
+    if (p.modified) lines.push(`**Modified:** ${p.modified}`);
     if (result.proteins?.length) {
       lines.push('', `## Proteins (${result.proteins.length} shown)`);
       for (const hit of result.proteins) {
         lines.push(
-          `- **${hit.accession}** (${hit.entryName}) ${hit.proteinName ?? ''}${hit.geneNames.length ? ` [${hit.geneNames.join(', ')}]` : ''}`,
+          `- **${hit.accession}** (${esc(hit.entryName)}) ${esc(hit.proteinName ?? '')}${hit.geneNames.length ? ` [${esc(hit.geneNames.join(', '))}]` : ''}`,
         );
         lines.push(
-          `  ${hit.reviewed ? 'reviewed' : 'unreviewed'} · score ${hit.annotationScore}/5 · ${lengthLabel(hit.length, hit.sequenceFlags)} · ${hit.proteinExistence} · ${hit.organism.scientificName}${hit.organism.commonName ? ` (${hit.organism.commonName})` : ''} [taxon ${hit.organism.taxonId}]`,
+          `  ${hit.reviewed ? 'reviewed' : 'unreviewed'} · score ${hit.annotationScore}/5 · ${lengthLabel(hit.length, hit.sequenceFlags)} · ${esc(hit.proteinExistence)} · ${esc(hit.organism.scientificName)}${hit.organism.commonName ? ` (${esc(hit.organism.commonName)})` : ''} [taxon ${hit.organism.taxonId}]`,
         );
         // A molecule comes only with a snippet; it leads the text, as on uniprot_get_entry function rows.
         if (hit.functionSnippet)
-          lines.push(`  ${moleculeLabel(hit.functionSnippetMolecule)}${hit.functionSnippet}`);
+          lines.push(`  ${moleculeLabel(hit.functionSnippetMolecule)}${esc(hit.functionSnippet)}`);
       }
     }
     return [{ type: 'text', text: lines.join('\n') }];

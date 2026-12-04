@@ -1,0 +1,379 @@
+{
+  "562": {
+    "total": 9,
+    "results": [
+      {
+        "id": "UP000000625",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli (strain K12)",
+          "taxonId": 83333,
+          "mnemonic": "ECOLI"
+        },
+        "proteinCount": 4403
+      },
+      {
+        "id": "UP000000558",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O157:H7",
+          "taxonId": 83334,
+          "mnemonic": "ECO57"
+        },
+        "proteinCount": 5056
+      },
+      {
+        "id": "UP000000746",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli (strain 55989 / EAEC)",
+          "taxonId": 585055,
+          "mnemonic": "ECO55"
+        },
+        "proteinCount": 4797
+      },
+      {
+        "id": "UP000000747",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O45:K1 (strain S88 / ExPEC)",
+          "taxonId": 585035,
+          "mnemonic": "ECO45"
+        },
+        "proteinCount": 4805
+      },
+      {
+        "id": "UP000001122",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O139:H28 (strain E24377A / ETEC)",
+          "taxonId": 331111,
+          "mnemonic": "ECO24"
+        },
+        "proteinCount": 4915
+      },
+      {
+        "id": "UP000001410",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O6:H1 (strain CFT073 / ATCC 700928 / UPEC)",
+          "taxonId": 199310,
+          "mnemonic": "ECOL6"
+        },
+        "proteinCount": 5336
+      },
+      {
+        "id": "UP000008205",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O127:H6 (strain E2348/69 / EPEC)",
+          "taxonId": 574521,
+          "mnemonic": "ECO27"
+        },
+        "proteinCount": 4594
+      },
+      {
+        "id": "UP000008216",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O1:K1 / APEC",
+          "taxonId": 405955,
+          "mnemonic": "ECOK1"
+        },
+        "proteinCount": 4870
+      },
+      {
+        "id": "UP000008614",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli O83:H1 (strain NRG 857C / AIEC)",
+          "taxonId": 685038,
+          "mnemonic": "ECO8N"
+        },
+        "proteinCount": 4575
+      }
+    ]
+  },
+  "4932": {
+    "total": 2,
+    "results": [
+      {
+        "id": "UP000002311",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Saccharomyces cerevisiae (strain ATCC 204508 / S288c)",
+          "commonName": "Baker's yeast",
+          "taxonId": 559292,
+          "mnemonic": "YEAST"
+        },
+        "proteinCount": 6067
+      },
+      {
+        "id": "UP000008335",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Saccharomyces cerevisiae (strain RM11-1a)",
+          "commonName": "Baker's yeast",
+          "taxonId": 285006,
+          "mnemonic": "YEAS1"
+        },
+        "proteinCount": 5352
+      }
+    ]
+  },
+  "2": {
+    "total": 18285,
+    "results": [
+      {
+        "id": "UP000000625",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Escherichia coli (strain K12)",
+          "taxonId": 83333,
+          "mnemonic": "ECOLI"
+        },
+        "proteinCount": 4403
+      },
+      {
+        "id": "UP000001570",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Bacillus subtilis (strain 168)",
+          "taxonId": 224308,
+          "mnemonic": "BACSU"
+        },
+        "proteinCount": 4288
+      },
+      {
+        "id": "UP000000416",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Buchnera aphidicola subsp. Schizaphis graminum (strain Sg)",
+          "taxonId": 198804,
+          "mnemonic": "BUCAP"
+        },
+        "proteinCount": 562
+      },
+      {
+        "id": "UP000000504",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Moranella endobia (strain PCIT)",
+          "taxonId": 903503,
+          "mnemonic": "MOREP"
+        },
+        "proteinCount": 405
+      },
+      {
+        "id": "UP000000562",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Wigglesworthia glossinidia brevipalpis",
+          "taxonId": 36870,
+          "mnemonic": "WIGBR"
+        },
+        "proteinCount": 617
+      },
+      {
+        "id": "UP000000579",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Haemophilus influenzae (strain ATCC 51907 / DSM 11121 / KW20 / Rd)",
+          "taxonId": 71421,
+          "mnemonic": "HAEIN"
+        },
+        "proteinCount": 1703
+      },
+      {
+        "id": "UP000000601",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Buchnera aphidicola subsp. Baizongia pistaciae (strain Bp)",
+          "taxonId": 224915,
+          "mnemonic": "BUCBP"
+        },
+        "proteinCount": 507
+      },
+      {
+        "id": "UP000000669",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Buchnera aphidicola subsp. Cinara cedri (strain Cc)",
+          "taxonId": 372461,
+          "mnemonic": "BUCCC"
+        },
+        "proteinCount": 362
+      },
+      {
+        "id": "UP000000807",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Mycoplasmoides genitalium (strain ATCC 33530 / DSM 19775 / NCTC 10195 / G37)",
+          "taxonId": 243273,
+          "mnemonic": "MYCGE"
+        },
+        "proteinCount": 483
+      },
+      {
+        "id": "UP000001584",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Mycobacterium tuberculosis (strain ATCC 25618 / H37Rv)",
+          "taxonId": 83332,
+          "mnemonic": "MYCTU"
+        },
+        "proteinCount": 3997
+      },
+      {
+        "id": "UP000001806",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Buchnera aphidicola subsp. Acyrthosiphon pisum (strain APS)",
+          "taxonId": 107806,
+          "mnemonic": "BUCAI"
+        },
+        "proteinCount": 572
+      },
+      {
+        "id": "UP000002192",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Blochmanniella floridana",
+          "taxonId": 203907,
+          "mnemonic": "BLOFL"
+        },
+        "proteinCount": 583
+      },
+      {
+        "id": "UP000002427",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Baumannia cicadellinicola subsp. Homalodisca coagulata",
+          "taxonId": 374463,
+          "mnemonic": "BAUCH"
+        },
+        "proteinCount": 595
+      },
+      {
+        "id": "UP000003937",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "secondary endosymbiont of Heteropsylla cubana",
+          "taxonId": 134287,
+          "mnemonic": "9ENTR"
+        },
+        "proteinCount": 576
+      },
+      {
+        "id": "UP000006811",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Buchnera aphidicola (Cinara tujafilina)",
+          "taxonId": 261317,
+          "mnemonic": "9GAMM"
+        },
+        "proteinCount": 359
+      },
+      {
+        "id": "UP000007464",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Blochmanniella vafra (strain BVAF)",
+          "taxonId": 859654,
+          "mnemonic": "BLOVB"
+        },
+        "proteinCount": 587
+      },
+      {
+        "id": "UP000007794",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Blochmanniella pennsylvanica (strain BPEN)",
+          "taxonId": 291272,
+          "mnemonic": "BLOPB"
+        },
+        "proteinCount": 610
+      },
+      {
+        "id": "UP000009061",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Wigglesworthia glossinidia endosymbiont of Glossina morsitans morsitans (Yale colony)",
+          "taxonId": 1142511,
+          "mnemonic": "WIGGL"
+        },
+        "proteinCount": 618
+      },
+      {
+        "id": "UP000011067",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Blochmanniella chromaiodes str. 640",
+          "taxonId": 1240471,
+          "mnemonic": "9ENTR"
+        },
+        "proteinCount": 609
+      },
+      {
+        "id": "UP000016900",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Pantoea carbekii",
+          "taxonId": 1235990,
+          "mnemonic": "9GAMM"
+        },
+        "proteinCount": 825
+      },
+      {
+        "id": "UP000031627",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Tachikawaea gelatinosa",
+          "taxonId": 1410383,
+          "mnemonic": "9ENTR"
+        },
+        "proteinCount": 613
+      },
+      {
+        "id": "UP000032420",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Johnevansia muelleri",
+          "taxonId": 1495769,
+          "mnemonic": "9GAMM"
+        },
+        "proteinCount": 330
+      },
+      {
+        "id": "UP000056466",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Palibaumannia cicadellinicola",
+          "taxonId": 186490,
+          "mnemonic": "9GAMM"
+        },
+        "proteinCount": 550
+      },
+      {
+        "id": "UP000061704",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Ishikawaella capsulata Mpkobe",
+          "taxonId": 476281,
+          "mnemonic": "9ENTR"
+        },
+        "proteinCount": 623
+      },
+      {
+        "id": "UP000069926",
+        "proteomeType": "Reference proteome",
+        "taxonomy": {
+          "scientificName": "Candidatus Arsenophonus lipoptenae",
+          "taxonId": 634113,
+          "mnemonic": "9GAMM"
+        },
+        "proteinCount": 625
+      }
+    ]
+  }
+}

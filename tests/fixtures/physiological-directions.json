@@ -1,0 +1,3322 @@
+{
+  "results": [
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "B7U540",
+      "uniProtkbId": "KCJ18_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "Inward rectifier potassium channel 18"
+          }
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000303",
+                  "source": "PubMed",
+                  "id": "20074522"
+                }
+              ],
+              "value": "Inward rectifier K(+) channel Kir2.6"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Potassium channel, inwardly rectifying subfamily J member 18"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "KCNJ18"
+          }
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "K(+)(in) = K(+)(out)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:29463"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:29103"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "20074522"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "21209095"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "21665951"
+              }
+            ]
+          }
+        }
+      ],
+      "sequence": {
+        "length": 433
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0002064ECF"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "O14756",
+      "uniProtkbId": "H17B6_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "value": "17-beta-hydroxysteroid dehydrogenase type 6"
+          },
+          "shortNames": [
+            {
+              "value": "17-beta-HSD 6"
+            },
+            {
+              "value": "17-beta-HSD6"
+            }
+          ],
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "10896656"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ],
+              "value": "1.1.1.105"
+            },
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "10896656"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ],
+              "value": "1.1.1.209"
+            },
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "Q9R092"
+                }
+              ],
+              "value": "1.1.1.239"
+            },
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ],
+              "value": "1.1.1.53"
+            },
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "Q9R092"
+                }
+              ],
+              "value": "1.1.1.62"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "3-alpha->beta-hydroxysteroid epimerase"
+            },
+            "shortNames": [
+              {
+                "value": "3-alpha->beta-HSE"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "value": "Oxidative 3-alpha hydroxysteroid dehydrogenase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Short chain dehydrogenase/reductase family 9C member 6"
+            }
+          }
+        ],
+        "flag": "Precursor"
+      },
+      "genes": [
+        {
+          "geneName": {
+            "value": "HSD17B6"
+          },
+          "synonyms": [
+            {
+              "value": "RODH"
+            },
+            {
+              "value": "SDR9C6"
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "all-trans-retinol--[retinol-binding protein] + NAD(+) = all-trans-retinal--[retinol-binding protein] + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:48488"
+              },
+              {
+                "database": "Rhea",
+                "id": "RHEA-COMP:14428"
+              },
+              {
+                "database": "Rhea",
+                "id": "RHEA-COMP:14430"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17336"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17898"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:83228"
+              }
+            ],
+            "ecNumber": "1.1.1.105",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "10896656"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              }
+            ]
+          }
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "all-trans-retinol + NAD(+) = all-trans-retinal + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:21284"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17336"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17898"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "ecNumber": "1.1.1.105",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "10896656"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:21285"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "androsterone + NAD(+) = 5alpha-androstan-3,17-dione + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:20381"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15994"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16032"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "ecNumber": "1.1.1.209",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "10896656"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:20382"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:20383"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "testosterone + NAD(+) = androst-4-ene-3,17-dione + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:14929"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16422"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17347"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "ecNumber": "1.1.1.239",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000250",
+                "source": "UniProtKB",
+                "id": "Q9R092"
+              }
+            ]
+          }
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "5alpha-androstane-3alpha,17beta-diol + NAD(+) = 17beta-hydroxy-5alpha-androstan-3-one + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:42004"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16330"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:36713"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "ecNumber": "1.1.1.53",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:42006"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "17beta-estradiol + NAD(+) = estrone + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:24612"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16469"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17263"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "ecNumber": "1.1.1.62",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000250",
+                "source": "UniProtKB",
+                "id": "Q9R092"
+              }
+            ]
+          }
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "17beta-estradiol + NADP(+) = estrone + NADPH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:24616"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16469"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17263"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57783"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58349"
+              }
+            ],
+            "ecNumber": "1.1.1.62",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000250",
+                "source": "UniProtKB",
+                "id": "Q9R092"
+              }
+            ]
+          }
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "3alpha-hydroxy-5alpha-pregnan-20-one + NAD(+) = 5alpha-pregnane-3,20-dione + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:41980"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:28952"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:50169"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "10896656"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:41981"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "5alpha-androstane-3beta,17beta-diol + NAD(+) = 17beta-hydroxy-5alpha-androstan-3-one + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:42184"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16330"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:18329"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:42186"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "3beta-hydroxy-5alpha-androstan-17-one + NAD(+) = 5alpha-androstan-3,17-dione + NADH + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:42188"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15994"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57540"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:57945"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:541975"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "10896656"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11360992"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "11513953"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:42190"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "11360992"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sequence": {
+        "length": 317
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI000004C789"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P19367",
+      "uniProtkbId": "HXK1_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000305"
+              }
+            ],
+            "value": "Hexokinase-1"
+          },
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "1637300"
+                }
+              ],
+              "value": "2.7.1.1"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000303",
+                  "source": "PubMed",
+                  "id": "8706938"
+                }
+              ],
+              "value": "Brain form hexokinase"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000303",
+                  "source": "PubMed",
+                  "id": "9531504"
+                }
+              ],
+              "value": "Hexokinase type I"
+            },
+            "shortNames": [
+              {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000303",
+                    "source": "PubMed",
+                    "id": "9531504"
+                  }
+                ],
+                "value": "HK I"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "P05708"
+                }
+              ],
+              "value": "Hexokinase-A"
+            }
+          }
+        ]
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000312",
+                "source": "HGNC",
+                "id": "HGNC:4922"
+              }
+            ],
+            "value": "HK1"
+          }
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a D-hexose + ATP = a D-hexose 6-phosphate + ADP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:22740"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4194"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:30616"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:229467"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:456216"
+              }
+            ],
+            "ecNumber": "2.7.1.1",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "1637300"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "27374331"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:22741"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "1637300"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "27374331"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "D-fructose + ATP = D-fructose 6-phosphate + ADP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:16125"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:30616"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:37721"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:61527"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:456216"
+              }
+            ],
+            "ecNumber": "2.7.1.1",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000250",
+                "source": "UniProtKB",
+                "id": "P05708"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:16126"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "P05708"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "D-glucose + ATP = D-glucose 6-phosphate + ADP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:17825"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4167"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:30616"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:61548"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:456216"
+              }
+            ],
+            "ecNumber": "2.7.1.1",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000250",
+                "source": "UniProtKB",
+                "id": "P05708"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:17826"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "P05708"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "D-mannose + ATP = D-mannose 6-phosphate + ADP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:11028"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4208"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:30616"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58735"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:456216"
+              }
+            ],
+            "ecNumber": "2.7.1.1",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000250",
+                "source": "UniProtKB",
+                "id": "P05708"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:11029"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000250",
+                  "source": "UniProtKB",
+                  "id": "P05708"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "D-glucosamine + ATP = D-glucosamine 6-phosphate + ADP + H(+)",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:10948"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15378"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:30616"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58723"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:58725"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:456216"
+              }
+            ],
+            "ecNumber": "2.7.1.1",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "27374331"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:10949"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "27374331"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sequence": {
+        "length": 917
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0000111BA5"
+      }
+    },
+    {
+      "entryType": "UniProtKB reviewed (Swiss-Prot)",
+      "primaryAccession": "P04062",
+      "uniProtkbId": "GBA1_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000305"
+              }
+            ],
+            "value": "Lysosomal acid glucosylceramidase"
+          },
+          "shortNames": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000303",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ],
+              "value": "Lysosomal acid GCase"
+            }
+          ],
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "16293621"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "24211208"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "32144204"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "9201993"
+                }
+              ],
+              "value": "3.2.1.45"
+            }
+          ]
+        },
+        "alternativeNames": [
+          {
+            "fullName": {
+              "value": "Acid beta-glucosidase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Alglucerase"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Beta-glucocerebrosidase"
+            },
+            "shortNames": [
+              {
+                "value": "Beta-GC"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "value": "Beta-glucosylceramidase 1"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ],
+              "value": "Cholesterol glucosyltransferase"
+            },
+            "shortNames": [
+              {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000303",
+                    "source": "PubMed",
+                    "id": "24211208"
+                  }
+                ],
+                "value": "SGTase"
+              }
+            ],
+            "ecNumbers": [
+              {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "24211208"
+                  },
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "26724485"
+                  },
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "32144204"
+                  }
+                ],
+                "value": "2.4.1.-"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ],
+              "value": "Cholesteryl-beta-glucosidase"
+            },
+            "ecNumbers": [
+              {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "24211208"
+                  },
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "26724485"
+                  },
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "32144204"
+                  }
+                ],
+                "value": "3.2.1.-"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "value": "D-glucosyl-N-acylsphingosine glucohydrolase"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000312",
+                  "source": "HGNC",
+                  "id": "HGNC:4177"
+                }
+              ],
+              "value": "Glucosylceramidase beta 1"
+            }
+          },
+          {
+            "fullName": {
+              "value": "Imiglucerase"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ],
+              "value": "Lysosomal cholesterol glycosyltransferase"
+            }
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ],
+              "value": "Lysosomal galactosylceramidase"
+            },
+            "ecNumbers": [
+              {
+                "evidences": [
+                  {
+                    "evidenceCode": "ECO:0000269",
+                    "source": "PubMed",
+                    "id": "32144204"
+                  }
+                ],
+                "value": "3.2.1.46"
+              }
+            ]
+          },
+          {
+            "fullName": {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ],
+              "value": "Lysosomal glycosylceramidase"
+            }
+          }
+        ],
+        "flag": "Precursor"
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000312",
+                "source": "HGNC",
+                "id": "HGNC:4177"
+              }
+            ],
+            "value": "GBA1"
+          },
+          "synonyms": [
+            {
+              "value": "GBA"
+            },
+            {
+              "value": "GC"
+            },
+            {
+              "value": "GLUC"
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-glucosyl-(1<->1')-N-acylsphing-4-enine + H2O = an N-acylsphing-4-enine + D-glucose",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:13269"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4167"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:22801"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              }
+            ],
+            "ecNumber": "3.2.1.45",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "15916907"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "16293621"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "32144204"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "9201993"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:13270"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "16293621"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-galactosyl-(1<->1')-N-acylsphing-4-enine + H2O = D-galactose + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:14297"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4139"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:18390"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              }
+            ],
+            "ecNumber": "3.2.1.46",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "32144204"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:14298"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "cholesteryl 3-beta-D-glucoside + H2O = cholesterol + D-glucose",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:11956"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4167"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "33361282"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "39395789"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:11957"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "33361282"
+                },
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "39395789"
+                },
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-glucosyl-(1<->1')-N-acylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-glucoside + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:58264"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:22801"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "26724485"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "32144204"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58265"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "32144204"
+                },
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58266"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-N-(9Z-octadecenoyl)-sphing-4E-enine + cholesterol = N-(9Z-octadecenoyl)-sphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:58324"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:77996"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:139140"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              },
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "32144204"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58325"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "32144204"
+                },
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58326"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-(1<->1')-N-hexadecanoylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-glucoside + N-hexadecanoylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:58316"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72959"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:84716"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58317"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58318"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-N-octanoylsphing-4E-enine + cholesterol = N-octanoylsphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70303"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:45815"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:65222"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70304"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70305"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-N-dodecanoylsphing-4-enine + cholesterol = N-dodecanoylsphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70307"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72956"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:76297"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70308"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70309"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-(1<->1)-N-octadecanoylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-glucoside + N-octadecanoylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70311"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72961"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:84719"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70312"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70313"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-(1<->1')-N-(15Z-tetracosenoyl)-sphing-4-enine + cholesterol = N-(15Z-tetracosenoyl)-sphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70315"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:74450"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:76302"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "24211208"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70316"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "24211208"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70317"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-galactosyl-(1<->1')-N-acylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-galactoside + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70235"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:18390"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189066"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "32144204"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70236"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70237"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "1-(beta-D-galactosyl)-N-dodecanoylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-galactoside + N-dodecanoylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70255"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72956"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:73432"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189066"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "32144204"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70256"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70257"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000305",
+                  "source": "PubMed",
+                  "id": "32144204"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-xylosyl-(1<->1')-N-acylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-xyloside + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70239"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189067"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189068"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "33361282"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70240"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "33361282"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-xylosyl-(1<->1')-N-(9Z-octadecenoyl)-sphing-4-enine + cholesterol = cholesteryl 3-beta-D-xyloside + N-(9Z-octadecenoyl)-sphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70251"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:77996"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189067"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189081"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "33361282"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70252"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "33361282"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "stigmasteryl 3-beta-D-glucoside + H2O = stigmasterol + D-glucose",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:62028"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4167"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:28824"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:68383"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000269",
+                "source": "PubMed",
+                "id": "39395789"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:62029"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000269",
+                  "source": "PubMed",
+                  "id": "39395789"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sequence": {
+        "length": 536
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0000073DCE"
+      }
+    },
+    {
+      "entryType": "UniProtKB unreviewed (TrEMBL)",
+      "primaryAccession": "A0A0G2JNZ0",
+      "uniProtkbId": "A0A0G2JNZ0_HUMAN",
+      "annotationScore": 5.0,
+      "organism": {
+        "scientificName": "Homo sapiens",
+        "commonName": "Human",
+        "taxonId": 9606,
+        "evidences": [
+          {
+            "evidenceCode": "ECO:0000313",
+            "source": "Ensembl",
+            "id": "ENSP00000482397.1"
+          },
+          {
+            "evidenceCode": "ECO:0000313",
+            "source": "Proteomes",
+            "id": "UP000005640"
+          }
+        ],
+        "lineage": [
+          "Eukaryota",
+          "Metazoa",
+          "Chordata",
+          "Craniata",
+          "Vertebrata",
+          "Euteleostomi",
+          "Mammalia",
+          "Eutheria",
+          "Euarchontoglires",
+          "Primates",
+          "Haplorrhini",
+          "Catarrhini",
+          "Hominidae",
+          "Homo"
+        ]
+      },
+      "proteinExistence": "1: Evidence at protein level",
+      "proteinDescription": {
+        "recommendedName": {
+          "fullName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "RuleBase",
+                "id": "RU361188"
+              }
+            ],
+            "value": "Glucosylceramidase"
+          },
+          "ecNumbers": [
+            {
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "RuleBase",
+                  "id": "RU361188"
+                }
+              ],
+              "value": "3.2.1.45"
+            }
+          ]
+        }
+      },
+      "genes": [
+        {
+          "geneName": {
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000313",
+                "source": "Ensembl",
+                "id": "ENSP00000482397.1"
+              }
+            ],
+            "value": "GBA1"
+          }
+        }
+      ],
+      "comments": [
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "1-(beta-D-galactosyl)-N-dodecanoylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-galactoside + N-dodecanoylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70255"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72956"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:73432"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189066"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00033703"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70256"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00033703"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70257"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00033703"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-galactosyl-(1<->1')-N-acylsphing-4-enine + H2O = D-galactose + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:14297"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4139"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:18390"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              }
+            ],
+            "ecNumber": "3.2.1.46",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00047842"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:14298"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00047842"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-galactosyl-(1<->1')-N-acylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-galactoside + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70235"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:18390"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189066"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00048182"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70236"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048182"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70237"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048182"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-glucosyl-(1<->1')-N-acylsphing-4-enine + H2O = an N-acylsphing-4-enine + D-glucose",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:13269"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4167"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:22801"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              }
+            ],
+            "ecNumber": "3.2.1.45",
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00001013"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:13270"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00001013"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-glucosyl-(1<->1')-N-acylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-glucoside + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:58264"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:22801"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00048055"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58265"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048055"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58266"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048055"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "a beta-D-xylosyl-(1<->1')-N-acylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-xyloside + an N-acylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70239"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:52639"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189067"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189068"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00048817"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70240"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048817"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-(1<->1')-N-(15Z-tetracosenoyl)-sphing-4-enine + cholesterol = N-(15Z-tetracosenoyl)-sphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70315"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:74450"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:76302"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00048880"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70316"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048880"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70317"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048880"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-(1<->1)-N-octadecanoylsphing-4-enine + cholesterol = cholesteryl 3-beta-D-glucoside + N-octadecanoylsphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70311"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72961"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:84719"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00033636"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70312"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00033636"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70313"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00033636"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-N-(9Z-octadecenoyl)-sphing-4E-enine + cholesterol = N-(9Z-octadecenoyl)-sphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:58324"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:77996"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:139140"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00049516"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58325"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00049516"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:58326"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00049516"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-N-dodecanoylsphing-4-enine + cholesterol = N-dodecanoylsphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70307"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:72956"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:76297"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00048698"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70308"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048698"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70309"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00048698"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-glucosyl-N-octanoylsphing-4E-enine + cholesterol = N-octanoylsphing-4-enine + cholesteryl 3-beta-D-glucoside",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70303"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:45815"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:65222"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00049379"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70304"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00049379"
+                }
+              ]
+            },
+            {
+              "directionType": "right-to-left",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70305"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00049379"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "beta-D-xylosyl-(1<->1')-N-(9Z-octadecenoyl)-sphing-4-enine + cholesterol = cholesteryl 3-beta-D-xyloside + N-(9Z-octadecenoyl)-sphing-4-enine",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:70251"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:77996"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189067"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:189081"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00033633"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:70252"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00033633"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "commentType": "CATALYTIC ACTIVITY",
+          "reaction": {
+            "name": "cholesteryl 3-beta-D-glucoside + H2O = cholesterol + D-glucose",
+            "reactionCrossReferences": [
+              {
+                "database": "Rhea",
+                "id": "RHEA:11956"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:4167"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:15377"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:16113"
+              },
+              {
+                "database": "ChEBI",
+                "id": "CHEBI:17495"
+              }
+            ],
+            "evidences": [
+              {
+                "evidenceCode": "ECO:0000256",
+                "source": "ARBA",
+                "id": "ARBA00033646"
+              }
+            ]
+          },
+          "physiologicalReactions": [
+            {
+              "directionType": "left-to-right",
+              "reactionCrossReference": {
+                "database": "Rhea",
+                "id": "RHEA:11957"
+              },
+              "evidences": [
+                {
+                  "evidenceCode": "ECO:0000256",
+                  "source": "ARBA",
+                  "id": "ARBA00033646"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sequence": {
+        "length": 487
+      },
+      "extraAttributes": {
+        "uniParcId": "UPI0002064EA5"
+      }
+    }
+  ]
+}

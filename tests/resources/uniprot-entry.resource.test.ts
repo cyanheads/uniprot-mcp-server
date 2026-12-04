@@ -13,21 +13,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from '@/services/uniprot/types.js';
 import { ACCESSION_MESSAGE } from '@/services/uniprot/types.js';
 import biophysicochemicalRows from '../fixtures/biophysicochemical.json' with { type: 'json' };
+import entryAuditRows from '../fixtures/entry-audit.json' with { type: 'json' };
+import evidenceForms from '../fixtures/evidence-forms.json' with { type: 'json' };
+import featureEvidence from '../fixtures/feature-evidence.json' with { type: 'json' };
 import p00533Mutagenesis from '../fixtures/p00533-mutagenesis.json' with { type: 'json' };
 import p00533Sections from '../fixtures/p00533-sections.json' with { type: 'json' };
 import p04637Sections from '../fixtures/p04637-sections.json' with { type: 'json' };
 import p07477Default from '../fixtures/p07477-default.json' with { type: 'json' };
+import directionRows from '../fixtures/physiological-directions.json' with { type: 'json' };
 import qualifiedComments from '../fixtures/qualified-comments.json' with { type: 'json' };
 import {
+  activeRawEntry,
   expectMcpError,
   featureLocationRow,
   INACTIVE_MESSAGES,
   INACTIVE_STUBS,
   rejectUnmockedFetch,
+  requestedUrls,
   required,
   routeUpstream,
   upstreamResponse,
 } from '../helpers.js';
+import { released } from '../release-headers.js';
 
 const getEntriesMock = vi.fn();
 
@@ -366,7 +373,7 @@ describe('entryResource molecule, row evidence, and comment notes (#45, real ser
     expect(result.subcellularLocation).toHaveLength(19);
     expect(result.subcellularLocation?.[6]).toEqual({
       location: 'Nucleus',
-      evidence: ['PubMed:23752197'],
+      evidence: ['ECO:0000269|PubMed:23752197'],
       molecule: 'Isoform 1',
     });
     expect(result.cofactors?.[0]?.evidence).toHaveLength(7);
@@ -380,6 +387,34 @@ describe('entryResource molecule, row evidence, and comment notes (#45, real ser
       synonyms: ['p53', 'p53alpha'],
       sequenceStatus: 'Displayed',
     });
+  });
+});
+
+describe('entryResource evidence in UniProt flat-file form (#51, real service over captured rows)', () => {
+  it('returns each evidence as <code>|<source>:<id>, or the bare code, from the shared normalizer', async () => {
+    const row = required(
+      evidenceForms.results.find((r) => r.primaryAccession === 'F4JSH1'),
+      'the F4JSH1 fixture row',
+    );
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search'
+          ? upstreamResponse(200, { results: [row] })
+          : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const ctx = createMockContext({ errors: entryResource.errors });
+
+    const result = (await entryResource.handler(
+      paramsSchema.parse({ accession: 'F4JSH1' }),
+      ctx,
+    )) as Entry;
+
+    expect(result.function?.map((f) => f.evidence)).toEqual([
+      ['ECO:0000250', 'ECO:0000269|Reference:Ref.1'],
+    ]);
   });
 });
 
@@ -422,16 +457,19 @@ describe('entryResource biophysicochemical properties (#47, real service over ca
       '82 mM H(2)CO(3)',
       '2.9 mM 4-nitrophenyl acetate',
     ]);
-    expect(only?.michaelisConstants?.[0]?.evidence).toEqual(['PubMed:4994926', 'PubMed:7761440']);
+    expect(only?.michaelisConstants?.[0]?.evidence).toEqual([
+      'ECO:0000269|PubMed:4994926',
+      'ECO:0000269|PubMed:7761440',
+    ]);
     expect(only?.phDependence).toEqual([
       {
         value: 'Optimum pH is 6-8.',
         evidence: [
-          'PubMed:15667203',
-          'PubMed:17330962',
-          'PubMed:18942852',
-          'PubMed:8262987',
-          'PubMed:9398308',
+          'ECO:0000269|PubMed:15667203',
+          'ECO:0000269|PubMed:17330962',
+          'ECO:0000269|PubMed:18942852',
+          'ECO:0000269|PubMed:8262987',
+          'ECO:0000269|PubMed:9398308',
         ],
       },
     ]);
@@ -481,5 +519,255 @@ describe('entryResource default record (#34, real service)', () => {
     expect(fields).not.toContain('cc_interaction');
     expect(result.ptms).toEqual([{ type: 'Disulfide bond', location: { start: 30, end: 160 } }]);
     expect(result.xrefs).toEqual({ AlphaFoldDB: ['P07477'] });
+  });
+});
+
+describe('entryResource accession normalization (#54, real service)', () => {
+  it('reads a lowercase accession as its canonical form', async () => {
+    const fetchStub = routeUpstream((url) =>
+      url.pathname === '/uniprotkb/search'
+        ? upstreamResponse(200, { results: [activeRawEntry('P04637', 'P53_HUMAN')] })
+        : undefined,
+    );
+    vi.stubGlobal('fetch', fetchStub);
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const ctx = createMockContext({ errors: entryResource.errors });
+
+    // The framework hands the handler what the params schema parses the URI variable to.
+    const result = (await entryResource.handler(
+      paramsSchema.parse({ accession: 'p04637' }),
+      ctx,
+    )) as Entry;
+
+    expect(requestedUrls(fetchStub).map((u) => u.searchParams.get('query'))).toEqual([
+      'accession:(P04637)',
+    ]);
+    expect(result).toMatchObject({ accession: 'P04637', entryName: 'P53_HUMAN' });
+  });
+
+  it('still rejects a lowercase isoform-suffixed accession with the accession message', () => {
+    const parsed = paramsSchema.safeParse({ accession: 'p04637-2' });
+    expect(parsed.error?.issues.map((i) => i.message)).toEqual([ACCESSION_MESSAGE]);
+  });
+});
+
+describe('entryResource physiological directions (#52, real service over captured rows)', () => {
+  it('returns each reaction’s directions from the shared normalizer, and none where none is recorded', async () => {
+    const row = required(
+      directionRows.results.find((r) => r.primaryAccession === 'O14756'),
+      'the O14756 fixture row',
+    );
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search'
+          ? upstreamResponse(200, { results: [row] })
+          : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const ctx = createMockContext({ errors: entryResource.errors });
+
+    const result = (await entryResource.handler(
+      paramsSchema.parse({ accession: 'O14756' }),
+      ctx,
+    )) as Entry;
+
+    expect(result.catalyticActivity?.[2]?.physiologicalDirections).toStrictEqual([
+      {
+        direction: 'left-to-right',
+        rheaId: 'RHEA:20382',
+        evidence: ['ECO:0000269|PubMed:11360992'],
+      },
+      {
+        direction: 'right-to-left',
+        rheaId: 'RHEA:20383',
+        evidence: ['ECO:0000269|PubMed:11360992'],
+      },
+    ]);
+    expect(result.catalyticActivity?.[0]).not.toHaveProperty('physiologicalDirections');
+  });
+});
+
+describe('entryResource evidence on feature, site, variant, and disease rows (#60, real service over captured rows)', () => {
+  /** Read one accession through the real service, the batch search answering with its captured row. */
+  async function read(accession: string) {
+    const row = required(
+      featureEvidence.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) =>
+        url.pathname === '/uniprotkb/search'
+          ? upstreamResponse(200, { results: [row] })
+          : undefined,
+      ),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const ctx = createMockContext({ errors: entryResource.errors });
+    return (await entryResource.handler(paramsSchema.parse({ accession }), ctx)) as Entry;
+  }
+
+  it('returns each row’s evidence from the shared normalizer, and none where UniProt attaches none', async () => {
+    const p53 = await read('P04637');
+
+    expect(p53.variants?.find((v) => v.featureId === 'VAR_005932')?.evidence).toEqual([
+      'ECO:0000269|PubMed:16959974',
+      'ECO:0000269|PubMed:17719541',
+      'ECO:0000269|PubMed:1868473',
+      'ECO:0000269|PubMed:20385133',
+      'ECO:0000269|PubMed:27657329',
+      'ECO:0000269|PubMed:7887414',
+      'ECO:0000269|PubMed:8825920',
+    ]);
+    expect(p53.variants?.find((v) => v.featureId === 'VAR_005928')).not.toHaveProperty('evidence');
+    expect(p53.domains?.find((d) => d.type === 'Region' && d.location.start === 100)).toEqual({
+      type: 'Region',
+      description: 'Interaction with HIPK1',
+      location: { start: 100, end: 370 },
+      evidence: ['ECO:0000250'],
+    });
+    expect(p53.processing?.[0]).not.toHaveProperty('evidence');
+    expect(p53.disease?.map((d) => d.evidence?.length)).toEqual([undefined, 10, 1]);
+
+    const cirop = await read('A0A1B0GTW7');
+    expect(cirop.disease?.map((d) => d.evidence)).toEqual([['ECO:0000269|PubMed:34903892']]);
+
+    const hba = await read('P69905');
+    expect(hba.sites?.[0]).toMatchObject({
+      ligandPart: { name: 'Fe', chebiId: 'CHEBI:18248' },
+      evidence: ['ECO:0000255|PROSITE-ProRule:PRU00238'],
+    });
+  });
+});
+
+/**
+ * The entry audit (#57) over `entry-audit.json`, rows rest.uniprot.org returned for the identity
+ * and the five audit fields (release 2026_04, captured 2026-12-03).
+ */
+describe('entryResource entry audit (#57, real service over captured rows)', () => {
+  const AUDIT_FIELDS = [
+    'version',
+    'sequence_version',
+    'date_modified',
+    'date_sequence_modified',
+    'date_created',
+  ];
+  const row = (accession: string) =>
+    required(
+      entryAuditRows.results.find((r) => r.primaryAccession === accession),
+      `the ${accession} fixture row`,
+    );
+
+  /** Read the resource for `accession`, the batch search answering with `raw`. */
+  async function read(raw: object, accession: string) {
+    const fetchStub = routeUpstream((url) =>
+      url.pathname === '/uniprotkb/search' ? upstreamResponse(200, { results: [raw] }) : undefined,
+    );
+    vi.stubGlobal('fetch', fetchStub);
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const ctx = createMockContext({ errors: entryResource.errors });
+    const result = (await entryResource.handler(paramsSchema.parse({ accession }), ctx)) as Record<
+      string,
+      unknown
+    >;
+    const fields = requestedUrls(fetchStub)[0]?.searchParams.get('fields')?.split(',') ?? [];
+    return { result, fields };
+  }
+
+  it('requests the audit fields and returns a small entry’s audit in its record', async () => {
+    const { result, fields } = await read(row('P01308'), 'P01308');
+
+    expect(fields.filter((f) => AUDIT_FIELDS.includes(f))).toEqual(AUDIT_FIELDS);
+    expect(result.kind).toBeUndefined();
+    expect(result.entryAudit).toEqual({
+      entryVersion: 285,
+      sequenceVersion: 1,
+      lastAnnotationUpdateDate: '2026-11-04',
+      lastSequenceUpdateDate: '1986-07-21',
+      firstPublicDate: '1986-07-21',
+    });
+  });
+
+  it('keeps the audit in an over-budget record’s identity summary', async () => {
+    const heavy = {
+      ...row('P04637'),
+      features: Array.from({ length: 300 }, (_, i) => ({
+        type: 'Natural variant',
+        location: {
+          start: { value: i + 1, modifier: 'EXACT' },
+          end: { value: i + 1, modifier: 'EXACT' },
+        },
+        description: `Synthetic variant ${i} that carries the record past the outline budget`,
+        featureId: `VAR_9${String(i).padStart(5, '0')}`,
+        alternativeSequence: { originalSequence: 'A', alternativeSequences: ['V'] },
+      })),
+    };
+    const { result } = await read(heavy, 'P04637');
+
+    expect(result.kind).toBe('outline');
+    expect(result.entryAudit).toEqual({
+      entryVersion: 316,
+      sequenceVersion: 4,
+      lastAnnotationUpdateDate: '2026-11-04',
+      lastSequenceUpdateDate: '2009-11-24',
+      firstPublicDate: '1987-08-13',
+    });
+    expect(result).not.toHaveProperty('variants');
+    expect(result).not.toHaveProperty('function');
+  });
+});
+
+describe('entryResource UniProt release (#62, real service)', () => {
+  /** A record carried past the outline budget by 300 synthetic natural variants. */
+  const heavyRow = {
+    ...activeRawEntry('P04637', 'P53_HUMAN'),
+    features: Array.from({ length: 300 }, (_, i) => ({
+      type: 'Natural variant',
+      location: { start: { value: i + 1 }, end: { value: i + 1 } },
+      description: `Synthetic variant ${i} that carries the record past the outline budget`,
+      featureId: `VAR_9${String(i).padStart(5, '0')}`,
+      alternativeSequence: { originalSequence: 'A', alternativeSequences: ['V'] },
+    })),
+  };
+
+  /** Read the resource over a batch search answering `row`, with or without the release headers. */
+  async function read(row: object, withRelease: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      routeUpstream((url) => {
+        if (url.pathname !== '/uniprotkb/search') return;
+        const response = upstreamResponse(200, { results: [row] });
+        return withRelease ? released(response) : response;
+      }),
+    );
+    getEntriesMock.mockImplementation(realService.getEntries.bind(realService));
+    const ctx = createMockContext({ errors: entryResource.errors });
+    return (await entryResource.handler(
+      paramsSchema.parse({ accession: 'P04637' }),
+      ctx,
+    )) as Record<string, unknown>;
+  }
+
+  it('adds the release the response named to the full record', async () => {
+    const result = await read(activeRawEntry('P04637', 'P53_HUMAN'), true);
+
+    expect(result.kind).toBeUndefined();
+    expect(result.uniprotReleases).toEqual([{ release: '2026_04', date: '2026-11-04' }]);
+  });
+
+  it('adds the release to an over-budget record’s outline', async () => {
+    const result = await read(heavyRow, true);
+
+    expect(result.kind).toBe('outline');
+    expect(result.uniprotReleases).toEqual([{ release: '2026_04', date: '2026-11-04' }]);
+  });
+
+  it('leaves the release out when the response names none', async () => {
+    const result = await read(activeRawEntry('P04637', 'P53_HUMAN'), false);
+
+    expect(result.accession).toBe('P04637');
+    expect(result).not.toHaveProperty('uniprotReleases');
   });
 });
