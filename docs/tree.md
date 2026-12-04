@@ -1,6 +1,6 @@
 # uniprot-mcp-server - Directory Structure
 
-Generated on: 2026-11-23 16:18:40
+Generated on: 2026-12-04 06:52:15
 
 ```text
 uniprot-mcp-server/
@@ -164,13 +164,16 @@ uniprot-mcp-server/
 │   │       │   ├── uniprot-map-ids.tool.ts
 │   │       │   └── uniprot-search-proteins.tool.ts
 │   │       ├── input-limits.ts
-│   │       └── protein-format.ts
+│   │       ├── protein-format.ts
+│   │       └── release-enrichment.ts
 │   ├── services/
 │   │   └── uniprot/
 │   │       ├── proteome-query.ts
 │   │       ├── query-cursor.ts
+│   │       ├── release-log.ts
 │   │       ├── residue-coverage.ts
 │   │       ├── return-fields.ts
+│   │       ├── taxon-status.ts
 │   │       ├── types.ts
 │   │       └── uniprot-service.ts
 │   └── index.ts
@@ -179,12 +182,19 @@ uniprot-mcp-server/
 │   │   └── server-config.test.ts
 │   ├── fixtures/
 │   │   ├── biophysicochemical.json
+│   │   ├── descendant-proteomes.json
+│   │   ├── entry-audit.json
+│   │   ├── evidence-forms.json
+│   │   ├── feature-evidence.json
 │   │   ├── feature-locations.json
+│   │   ├── idmapping-fields.json
+│   │   ├── markdown-shaped-text.json
 │   │   ├── p00533-mutagenesis.json
 │   │   ├── p00533-sections.json
 │   │   ├── p00918-xrefs.json
 │   │   ├── p04637-sections.json
 │   │   ├── p07477-default.json
+│   │   ├── physiological-directions.json
 │   │   ├── qualified-comments.json
 │   │   ├── residue-coverage.json
 │   │   └── section-rows.json
@@ -198,19 +208,25 @@ uniprot-mcp-server/
 │   │   ├── query-cursor.test.ts
 │   │   ├── residue-coverage.test.ts
 │   │   ├── return-fields.test.ts
+│   │   ├── taxon-status.test.ts
 │   │   ├── taxonomy-deadline.test.ts
 │   │   ├── types.test.ts
 │   │   ├── uniprot-mapping.test.ts
+│   │   ├── uniprot-releases.test.ts
 │   │   └── uniprot-service.test.ts
 │   ├── tools/
 │   │   ├── input-limits.test.ts
+│   │   ├── protein-format.test.ts
 │   │   ├── uniprot-get-entry.tool.test.ts
 │   │   ├── uniprot-get-proteome.tool.test.ts
 │   │   ├── uniprot-get-sequence.tool.test.ts
 │   │   ├── uniprot-get-taxonomy.tool.test.ts
 │   │   ├── uniprot-map-ids.tool.test.ts
 │   │   └── uniprot-search-proteins.tool.test.ts
-│   └── helpers.ts
+│   ├── helpers.ts
+│   ├── markdown-read-back.ts
+│   ├── markdown-shaped.ts
+│   └── release-headers.ts
 ├── .dockerignore
 ├── .env.example
 ├── .gitattributes
