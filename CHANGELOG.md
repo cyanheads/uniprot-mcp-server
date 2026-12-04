@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.4.3](changelog/0.4.x/0.4.3.md) — 2026-12-03
+
+Evidence strings take UniProt's ECO-code form and reach feature, site, variant, and disease rows; every result names the UniProt release it reflects; merged and deleted taxa are reported; uniprot_map_ids accepts all 93 source and 94 target databases UniProt lists.
+
 ## [0.4.2](changelog/0.4.x/0.4.2.md) — 2026-11-23
 
 uniprot_get_entry keeps the isoform or chain, evidence, and uncertain positions UniProt attaches to annotations, adds a biophysicochemical section and a residue filter; proteomes report gene counts; uniprot_map_ids pages by size and polls tickets; searches by merged accession keep their stubs under the default filters.
