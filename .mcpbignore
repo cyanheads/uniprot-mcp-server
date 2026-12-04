@@ -21,6 +21,7 @@
 /logs/
 /.cache/
 /node_modules/.vitest-cache/
+/.vitest/
 /coverage/
 /tests/
 /Dockerfile
