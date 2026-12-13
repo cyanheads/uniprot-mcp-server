@@ -14,6 +14,7 @@ import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { activeServerConfig } from '@/config/server-config.js';
 import { clampPageSize, countInput, PAGE_SIZE_CAP } from '@/mcp-server/tools/input-limits.js';
+import { renderGo, renderXrefs } from '@/mcp-server/tools/protein-annotations.js';
 import {
   inactiveDescription,
   lengthLabel,
@@ -21,11 +22,17 @@ import {
   quoteNotice,
 } from '@/mcp-server/tools/protein-format.js';
 import {
+  HitFieldsSchema,
+  hitProjection,
+  IgnoredFieldsSchema,
+  ProteinHitSchema,
+} from '@/mcp-server/tools/protein-hit.js';
+import {
   renderUniProtReleases,
   UniProtReleasesSchema,
 } from '@/mcp-server/tools/release-enrichment.js';
 import { queryCursor } from '@/services/uniprot/query-cursor.js';
-import { ignoredFieldsNotice, searchFieldRequest } from '@/services/uniprot/return-fields.js';
+import { searchRecovery } from '@/services/uniprot/search-fields.js';
 import { taxonStatusAdvice } from '@/services/uniprot/taxon-status.js';
 import type { SearchPage } from '@/services/uniprot/types.js';
 import {
@@ -41,70 +48,6 @@ const LUCENE_PUNCTUATION = /[+\-!(){}[\]^"~*?:\\/&|]/g;
 const LUCENE_BOOLEAN_WORD = /(?<![\p{L}\p{N}_])(?:AND|OR|NOT)(?![\p{L}\p{N}_])/gu;
 /** An organism_id: clause in a structured query; UniProt reads field names in any case. */
 const EXACT_NODE_CLAUSE = /\borganism_id:/i;
-
-const ProteinHitSchema = z
-  .object({
-    accession: z
-      .string()
-      .describe(
-        'UniProtKB primary accession, e.g. "P04637". The lookup key for uniprot_get_entry and uniprot_get_sequence.',
-      ),
-    entryName: z
-      .string()
-      .describe('UniProtKB mnemonic ID, e.g. "P53_HUMAN". Not an input key — use accession.'),
-    proteinName: z
-      .string()
-      .optional()
-      .describe('Recommended full protein name. Omitted when the entry has none.'),
-    geneNames: z
-      .array(z.string().describe('A gene name, synonym, ordered-locus name, or ORF name.'))
-      .describe(
-        'Every name of each gene for the protein in UniProt order: gene name, synonyms, ordered-locus names (e.g. "b3296", "JW3258"), and ORF names (e.g. "J0580").',
-      ),
-    organism: z
-      .object({
-        scientificName: z.string().describe('Organism scientific name, e.g. "Homo sapiens".'),
-        commonName: z
-          .string()
-          .optional()
-          .describe('Organism common name, e.g. "Human". Omitted when none.'),
-        taxonId: z.number().describe('NCBI taxonomy ID, e.g. 9606.'),
-      })
-      .describe('Source organism.'),
-    length: z.number().describe('Canonical sequence length in residues.'),
-    sequenceFlags: z
-      .array(z.string().describe('One flag, as UniProt words it.'))
-      .optional()
-      .describe(
-        'UniProt\'s sequence flags: "Fragment" or "Fragments" (several non-adjacent pieces) when the sequence is incomplete, so length counts only the residues UniProt holds, not the whole protein; "Precursor" when the sequence is processed into a shorter mature form (signal, propeptide, transit peptide, or initiator methionine cleaved). Omitted when UniProt flags none.',
-      ),
-    reviewed: z
-      .boolean()
-      .describe(
-        'True for reviewed Swiss-Prot (manually curated), false for unreviewed TrEMBL (computationally predicted).',
-      ),
-    annotationScore: z
-      .number()
-      .describe('Annotation confidence on a 1–5 scale; higher means more curation evidence.'),
-    proteinExistence: z
-      .string()
-      .describe(
-        'Evidence level for the protein\'s existence, e.g. "1: Evidence at protein level".',
-      ),
-    functionSnippet: z
-      .string()
-      .optional()
-      .describe(
-        'Opening of the first FUNCTION annotation, evidence references stripped: whole sentences within 250 characters (at least the first; one over 400 is cut at a word and ends with …). The complete annotation with evidence is uniprot_get_entry function. Omitted when no function is annotated.',
-      ),
-    functionSnippetMolecule: z
-      .string()
-      .optional()
-      .describe(
-        'The isoform, chain, or peptide the functionSnippet annotation is about, as UniProt names it, e.g. "Glucagon" or "Isoform 2". Omitted when UniProt names none, so the snippet is about the protein the hit describes, and whenever functionSnippet is.',
-      ),
-  })
-  .describe('A UniProtKB search hit.');
 
 const InactiveHitSchema = z
   .object({
@@ -148,7 +91,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
       .string()
       .optional()
       .describe(
-        'UniProtKB Lucene query with field prefixes — gene, organism_id, keyword (KW-xxxx), go (GO id), reviewed, protein_name, family, length, existence, accession. Example: "gene:BRCA1 AND organism_id:9606 AND reviewed:true". Provide this OR text_search, not both.',
+        'UniProtKB Lucene query with field prefixes — gene, organism_id, keyword (KW-xxxx), go (GO id), reviewed, protein_name, family, length, existence, accession. Example: "gene:BRCA1 AND organism_id:9606 AND reviewed:true". Provide this OR text_search, not both. Filter by first publication with date_created:[2002-01-01 TO 2005-12-31], by last entry change with date_modified or by last sequence change with date_sequence_modified.',
       ),
     reviewed: z
       .boolean()
@@ -164,12 +107,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
       .describe(
         'Restrict to an NCBI taxon and its descendants, including strains and subspecies, e.g. 9606 for human or 562 for E. coli. Applies taxonomy_id to the whole query, except that an inactive accession the query names carries no organism and still comes back in inactive[]; use an explicit organism_id: clause in query for an exact taxon. Resolve names with uniprot_get_taxonomy.',
       ),
-    fields: z
-      .string()
-      .optional()
-      .describe(
-        'Comma-separated UniProtKB return-field names that trim each hit, e.g. "accession,gene_names" to drop the function snippet. Omit for the default hit: name, gene, organism, length, reviewed, score, and a function snippet. The identity fields always come back. Hits carry only these fields: accession, id, protein_name, gene_names, gene_primary, gene_synonym, gene_oln, gene_orf, organism_name, organism_id, length, reviewed, annotation_score, protein_existence, cc_function. Any other field (e.g. ec, ft_act_site, xref_pdb) is not requested and comes back in ignoredFields with a notice — fetch it with uniprot_get_entry. Text that is not a field name fails invalid_query with UniProt\'s message.',
-      ),
+    fields: HitFieldsSchema,
     facets: z
       .string()
       .optional()
@@ -243,12 +181,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
       .describe(
         'Guidance: the requested and applied size when size was above the 500-row page maximum; when fields named fields hits do not carry, those fields, where to get them, and the fields hits carry; and, when nothing matched, how to broaden — distinguishing plain text from a structured query — except that an organism_id taxon UniProt taxonomy merged (naming the organism_id to retry with), deleted, or has no record of is named instead, and one whose status could not be checked is said to be unchecked; when a structured query with an organism_id: clause matched nothing, also that organism_id: matches the exact taxon node only while taxonomy_id: includes strains and subspecies.',
       ),
-    ignoredFields: z
-      .array(z.string().describe('A requested field name, lowercased, that hits do not carry.'))
-      .optional()
-      .describe(
-        'Names in fields that hits do not carry, in request order — left out of the UniProt request, so the search answered without them. Absent when every name was returned.',
-      ),
+    ignoredFields: IgnoredFieldsSchema,
     uniprotReleases: UniProtReleasesSchema,
   },
   enrichmentTrailer: {
@@ -336,19 +269,12 @@ export const searchProteins = tool('uniprot_search_proteins', {
         ? undefined
         : clampPageSize(input.size, 'uniprot_search_proteins', ctx);
     if (pageSize?.notice) notices.push(pageSize.notice);
-    // A requested field a hit cannot carry is not fetched; the search answers without it and says so.
-    const { fields, ignored } = searchFieldRequest(input.fields);
-    if (ignored.length > 0) {
-      ctx.enrich({ ignoredFields: ignored });
-      notices.push(ignoredFieldsNotice(ignored, 'search'));
-    }
-
     let page: SearchPage;
     try {
       page = await getUniProtService().search(
         effectiveQuery,
         {
-          ...(fields !== undefined ? { fields } : {}),
+          ...hitProjection(input.fields, ctx, notices),
           ...(input.facets ? { facets: input.facets } : {}),
           ...(pageSize ? { size: pageSize.applied } : {}),
           ...(cursor ? { cursor } : {}),
@@ -362,7 +288,12 @@ export const searchProteins = tool('uniprot_search_proteins', {
         throw ctx.fail('invalid_cursor', (err as Error).message, undefined, { cause: err });
       }
       if (err instanceof McpError && err.code === JsonRpcErrorCode.InvalidParams) {
-        throw ctx.fail('invalid_query', err.message, undefined, { cause: err });
+        throw ctx.fail(
+          'invalid_query',
+          err.message,
+          searchRecovery(err, ctx.recoveryFor('invalid_query').recovery.hint),
+          { cause: err },
+        );
       }
       throw err;
     }
@@ -438,6 +369,8 @@ export const searchProteins = tool('uniprot_search_proteins', {
         lines.push(
           `**Function:** ${moleculeLabel(hit.functionSnippetMolecule)}${esc(hit.functionSnippet)}`,
         );
+      if (hit.goTerms?.length) lines.push(renderGo(hit.goTerms));
+      if (hit.xrefs) lines.push(...renderXrefs(hit.xrefs));
       lines.push('');
     }
     if (result.inactive?.length) {

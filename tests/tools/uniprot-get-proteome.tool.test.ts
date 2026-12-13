@@ -1281,7 +1281,9 @@ describe('getProteome descendant candidates (#58, real service)', () => {
       if (url.pathname === '/taxonomy/74109') return upstreamResponse(200, INACTIVE_TAXA.successor);
       if (url.pathname !== '/proteomes/search') return;
       if (url.searchParams.get('query')?.startsWith('(organism_id:')) {
-        const response = upstreamResponse(200, { results: (opts.exact ?? []).slice(0, 1) });
+        const response = upstreamResponse(200, {
+          results: (opts.exact ?? []).slice(0, Number(url.searchParams.get('size'))),
+        });
         response.headers.set('x-total-results', String(opts.exact?.length ?? 0));
         return response;
       }
@@ -1384,6 +1386,29 @@ describe('getProteome descendant candidates (#58, real service)', () => {
       'but at least 26 descendant reference proteomes do; the first 25: ',
     );
     expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(narrow(2));
+  });
+
+  it('lists both exact matches and stops before requesting any proteins', async () => {
+    const exact = ['UP000809102', 'UP000664991'].map((id) => ({
+      id,
+      proteomeType: 'Reference proteome',
+      taxonomy: { taxonId: 9940, scientificName: 'Ovis aries' },
+    }));
+    const fetchStub = upstream([], { exact });
+    const result = await runToolContract(getProteome, { taxon_id: 9940, include_proteins: true });
+    expect(errorEnvelope(result).data).toEqual({
+      reason: 'ambiguous_proteome',
+      taxonId: 9940,
+      totalCandidates: 2,
+      candidates: identities(exact),
+      recovery: { hint: CONTRACT_RECOVERY },
+    });
+    const text = contentText(result);
+    expect(text).toContain(exact.map(listed).join('; '));
+    expect(text).toContain(`Recovery: ${CONTRACT_RECOVERY}`);
+    expect(text).not.toMatch(/descendant|lower rank|Narrow/);
+    expect(sent(fetchStub)).toEqual(['proteomes (organism_id:9940) AND (reference:true)']);
+    expect(getProteomeProteinsMock).not.toHaveBeenCalled();
   });
 
   it('keeps an exact reference proteome ahead of descendants (characterization)', async () => {

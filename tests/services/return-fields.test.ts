@@ -302,16 +302,27 @@ describe('searchFieldRequest', () => {
     });
   });
 
-  it('ignores entry-only fields, xrefs and aliases included', () => {
+  it('ignores entry-only fields and aliases while keeping supported databases', () => {
     expect(
       searchFieldRequest('accession,ec,cc_subcellular_location,xref_pdb,ft_act_site,keywordid'),
     ).toEqual({
-      fields: 'accession',
-      ignored: ['ec', 'cc_subcellular_location', 'xref_pdb', 'ft_act_site', 'keywordid'],
+      fields: 'accession,xref_pdb',
+      ignored: ['ec', 'cc_subcellular_location', 'ft_act_site', 'keywordid'],
     });
     expect(searchFieldRequest('xref_mane-select')).toEqual({
-      fields: '',
-      ignored: ['xref_mane-select'],
+      fields: 'xref_mane-select',
+      ignored: [],
+    });
+  });
+
+  it('recognizes every GO selector and punctuation in supported database names', () => {
+    expect(
+      searchFieldRequest(
+        'GO,go_p,Go_C,go_id,go_f,XREF_IMGT_GENE-DB,xref_pan-go,xref_go,xref_pcddb,xref_NotADB',
+      ),
+    ).toEqual({
+      fields: 'go,go_p,go_c,go_id,go_f,xref_imgt_gene-db,xref_pan-go',
+      ignored: ['xref_go', 'xref_pcddb', 'xref_notadb'],
     });
   });
 
@@ -357,8 +368,8 @@ describe('ignoredFieldsNotice', () => {
   });
 
   it('routes search fields an entry returns to uniprot_get_entry, in one re-call', () => {
-    expect(ignoredFieldsNotice(['ec', 'xref_pdb', 'ft_helix', 'keywordid'], 'search')).toBe(
-      'Ignored fields: ec, xref_pdb, ft_helix, keywordid — search hits do not carry them, so they were not requested from UniProt. uniprot_get_entry returns ec, xref_pdb, keywordid: pass these results\' accessions with fields:"ec,xref_pdb,keywordid". Supported fields: accession, id, protein_name, gene_names, gene_primary, gene_synonym, gene_oln, gene_orf, organism_name, organism_id, length, reviewed, annotation_score, protein_existence, cc_function.',
+    expect(ignoredFieldsNotice(['ec', 'xref_notadb', 'ft_helix', 'keywordid'], 'search')).toBe(
+      'Ignored fields: ec, xref_notadb, ft_helix, keywordid — search hits do not carry them, so they were not requested from UniProt. uniprot_get_entry returns ec, keywordid: pass these results\' accessions with fields:"ec,keywordid". Supported fields: accession, id, protein_name, gene_names, gene_primary, gene_synonym, gene_oln, gene_orf, organism_name, organism_id, length, reviewed, annotation_score, protein_existence, cc_function, go, go_id, go_c, go_p, go_f, and supported cross-reference fields such as xref_interpro.',
     );
   });
 

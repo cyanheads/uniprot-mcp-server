@@ -29,6 +29,7 @@ import {
   recordRelease,
 } from '@/services/uniprot/release-log.js';
 import { entryFieldsParam, searchFieldsParam } from '@/services/uniprot/return-fields.js';
+import { SearchFields, UnknownSearchField } from '@/services/uniprot/search-fields.js';
 import type { TaxonStatus } from '@/services/uniprot/taxon-status.js';
 import type {
   Biophysicochemical,
@@ -130,7 +131,7 @@ function boundMessage(message: string): string | undefined {
  * name the rejected value), bounded in count and length. A non-JSON body, or one
  * with no message left after bounding, yields a fixed message.
  */
-function upstreamRejectionMessage(body: unknown): string {
+function upstreamRejection(body: unknown) {
   let messages: string[] = [];
   try {
     const parsed = typeof body === 'string' ? (JSON.parse(body) as { messages?: unknown }) : {};
@@ -146,8 +147,14 @@ function upstreamRejectionMessage(body: unknown): string {
     .slice(0, MAX_RELAYED_MESSAGES)
     .map(boundMessage)
     .filter((m): m is string => m !== undefined);
-  if (!relayed.length) return 'UniProt rejected the request as invalid.';
-  return `UniProt rejected the request: ${relayed.join('; ')}`;
+  const message = relayed.length
+    ? `UniProt rejected the request: ${relayed.join('; ')}`
+    : 'UniProt rejected the request as invalid.';
+  const fields = relayed.flatMap((line) => {
+    const field = line.match(/^'([a-zA-Z][a-zA-Z0-9_]+)' is not a valid search field$/)?.[1];
+    return field ? [field.toLowerCase()] : [];
+  });
+  return { message, fields };
 }
 
 /**
@@ -161,7 +168,7 @@ function upstreamRejectionMessage(body: unknown): string {
  *
  * An upstream 400 is UniProt rejecting a caller-supplied value: it is re-thrown
  * as `InvalidParams` carrying UniProt's own `messages[]` text (see
- * `upstreamRejectionMessage`) and no `data`. The service attaches no `reason` —
+ * `upstreamRejection`) and no `data`. The service attaches no `reason` —
  * each tool translates `InvalidParams` from the call that takes its caller text
  * into its own contract reason, the way tools translate `NotFound`.
  *
@@ -183,12 +190,9 @@ function sanitizeUpstreamError(err: unknown, label: string, cursorSent = false):
   if (err instanceof McpError && data && LEAKY_ERROR_DATA_KEYS.some((k) => k in data)) {
     const status = data.status ?? data.statusCode;
     if (status === 400) {
-      throw new McpError(
-        JsonRpcErrorCode.InvalidParams,
-        upstreamRejectionMessage(data.body ?? data.responseBody),
-        undefined,
-        { cause: err },
-      );
+      const { message, fields } = upstreamRejection(data.body ?? data.responseBody);
+      if (fields.length) throw new UnknownSearchField(message, fields, err);
+      throw new McpError(JsonRpcErrorCode.InvalidParams, message, undefined, { cause: err });
     }
     if (status === 500 && cursorSent) {
       throw new McpError(
@@ -546,6 +550,7 @@ type RawEntry = RawInactiveFields & {
 export class UniProtService {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
+  private readonly searchFields = new SearchFields();
 
   constructor(_config: AppConfig, _storage: StorageService) {
     const cfg = getServerConfig();
@@ -679,17 +684,29 @@ export class UniProtService {
       'uniprot.search',
       ctx,
       Boolean(opts.cursor),
-    );
+    ).catch(async (error: unknown) => {
+      if (error instanceof UnknownSearchField)
+        await this.searchFields.suggest(
+          error,
+          ctx,
+          this.baseUrl,
+          Math.min(this.timeoutMs, OPTIONAL_READ_MS),
+        );
+      throw error;
+    });
 
     const totalResults = Number(
       response.headers.get('x-total-results') ?? data.results?.length ?? 0,
     );
+    const fields = opts.fields?.split(',') ?? [];
+    const includeGo = fields.some((field) => field === 'go' || field.startsWith('go_'));
+    const includeXrefs = fields.some((field) => field.startsWith('xref_'));
     const results: ProteinHit[] = [];
     const inactive: InactiveEntry[] = [];
     for (const raw of data.results ?? []) {
       const stub = parseInactive(raw);
       if (stub) inactive.push(stub);
-      else results.push(this.normalizeHit(raw));
+      else results.push(this.normalizeHit(raw, includeGo, includeXrefs));
     }
     const facets = data.facets?.length ? data.facets.map(normalizeFacet) : undefined;
     const cursor = this.parseNextCursor(response);
@@ -901,7 +918,7 @@ export class UniProtService {
         err.code === JsonRpcErrorCode.InvalidParams
       ) {
         const raw = err.data;
-        const message = upstreamRejectionMessage(raw?.body ?? raw?.responseBody);
+        const { message } = upstreamRejection(raw?.body ?? raw?.responseBody);
         if (
           message.includes(`The combination of 'from=${from}' and 'to=${to}' parameters is invalid`)
         ) {
@@ -1123,8 +1140,7 @@ export class UniProtService {
     } catch (err) {
       const cut = deadlineElapsed(readCtx.signal);
       if (readCtx.signal.aborted && !cut) throw err;
-      if (!mappingEnrichmentUnavailable(err, cut) && !(err instanceof MappingPageMismatch))
-        throw err;
+      if (!optionalReadUnavailable(err, cut) && !(err instanceof MappingPageMismatch)) throw err;
       return;
     } finally {
       limit.clear();
@@ -1189,42 +1205,33 @@ export class UniProtService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Fetch a proteome by UPID or taxon ID. Uses the proteome search endpoint
-   * (which carries the top-level `proteinCount`, BUSCO report, and genome
-   * assembly that the by-UPID endpoint omits). A taxon with no exact reference
-   * proteome reads one page of its descendant ones: a total of 1 resolves that
-   * proteome, 0 throws `notFound`, more throw `ambiguous_proteome`.
+   * The search endpoint includes proteinCount, BUSCO and genome assembly, which the
+   * by-UPID endpoint omits. Exact and descendant reference matches never compete.
    */
   async getProteome(
     idOrTaxon: { upid: string } | { taxonId: number },
     ctx: Context,
   ): Promise<Proteome> {
-    const query =
-      'upid' in idOrTaxon
-        ? `(upid:${idOrTaxon.upid})`
-        : `(organism_id:${idOrTaxon.taxonId}) AND (reference:true)`;
     const url = new URL(`${this.baseUrl}/proteomes/search`);
-    url.searchParams.set('query', query);
     url.searchParams.set('format', 'json');
-    url.searchParams.set('size', '1');
+    url.searchParams.set('size', 'upid' in idOrTaxon ? '1' : String(PROTEOME_CANDIDATE_PAGE));
+    const page = (query: string) => {
+      url.searchParams.set('query', query);
+      return this.getJson<{ results?: RawProteome[] }>(url.toString(), 'uniprot.getProteome', ctx);
+    };
 
-    const { data } = await this.getJson<{ results?: RawProteome[] }>(
-      url.toString(),
-      'uniprot.getProteome',
-      ctx,
-    );
-    let raw = data.results?.[0];
-    if (!raw && 'taxonId' in idOrTaxon) {
-      url.searchParams.set('query', `(taxonomy_id:${idOrTaxon.taxonId}) AND (reference:true)`);
-      url.searchParams.set('size', String(PROTEOME_CANDIDATE_PAGE));
-      const { data: page, response } = await this.getJson<{ results?: RawProteome[] }>(
-        url.toString(),
-        'uniprot.getProteome',
-        ctx,
-      );
-      const candidates = page.results ?? [];
-      // x-total-results settles uniqueness. Without a numeric total, a page with no next link
-      // holds the whole set, and a page with a next link leaves the count unknown past it.
+    if ('upid' in idOrTaxon) {
+      const { data } = await page(`(upid:${idOrTaxon.upid})`);
+      const raw = data.results?.[0];
+      if (!raw) throw notFound(`No proteome found for UPID ${idOrTaxon.upid}.`, { ...idOrTaxon });
+      return normalizeProteome(raw);
+    }
+
+    const { taxonId } = idOrTaxon;
+    for (const field of ['organism_id', 'taxonomy_id'] as const) {
+      const { data, response } = await page(`(${field}:${taxonId}) AND (reference:true)`);
+      const candidates = data.results ?? [];
+      // A page without a total establishes uniqueness only if no next page follows.
       const stated = response.headers.get('x-total-results')?.trim();
       const total =
         stated && /^\d+$/.test(stated)
@@ -1232,19 +1239,11 @@ export class UniProtService {
           : this.parseNextLink(response)
             ? undefined
             : candidates.length;
-      if (total === 1) raw = candidates[0];
-      else if (total !== 0) throw ambiguousProteome(idOrTaxon.taxonId, candidates, total);
+      if (total === 0) continue;
+      if (total === 1 && candidates[0]) return normalizeProteome(candidates[0]);
+      throw ambiguousProteome(taxonId, candidates, total, field);
     }
-    if (!raw) {
-      // A UPID can name a non-reference or excluded proteome; only the taxon path looks for a reference one.
-      throw notFound(
-        'upid' in idOrTaxon
-          ? `No proteome found for UPID ${idOrTaxon.upid}.`
-          : `No reference proteome found for taxon ${idOrTaxon.taxonId}.`,
-        { ...idOrTaxon },
-      );
-    }
-    return normalizeProteome(raw);
+    throw notFound(`No reference proteome found for taxon ${taxonId}.`, { taxonId });
   }
 
   /**
@@ -1253,12 +1252,13 @@ export class UniProtService {
    */
   async getProteomeProteins(
     upid: string,
-    opts: { query?: string; size?: number; cursor?: string },
+    opts: { query?: string; fields?: string; size?: number; cursor?: string },
     ctx: Context,
   ): Promise<ProteomeProteinPage> {
     const page = await this.search(
       proteomeQuery(upid, opts.query),
       {
+        ...(opts.fields !== undefined ? { fields: opts.fields } : {}),
         ...(opts.size ? { size: opts.size } : {}),
         ...(opts.cursor ? { cursor: opts.cursor } : {}),
       },
@@ -1322,9 +1322,8 @@ export class UniProtService {
    * The status of a taxon ID in UniProt taxonomy, read best-effort for the advice an
    * empty taxon-filtered result gives: one `getTaxonById` attempt, never retried, under
    * `OPTIONAL_READ_MS`, classified by its outcome's `code` and `data`, never its message.
-   * Any other failure leaves the status `unavailable` rather than failing the caller's
-   * call. An abort of `ctx.signal` — the caller's cancellation, or a deadline the caller
-   * set — propagates as it arrived, whatever its reason.
+   * Only an unavailable read leaves the status unchecked. Malformed responses and
+   * caller cancellation (including an enclosing deadline) fail the call.
    */
   async taxonStatus(taxonId: number, ctx: Context): Promise<TaxonStatus> {
     const limit = startDeadline(OPTIONAL_READ_MS);
@@ -1343,6 +1342,21 @@ export class UniProtService {
         if (inactiveReason === undefined) return { taxonId, status: 'no_record' };
         if (inactiveReason === 'DELETED') return { taxonId, status: 'deleted' };
       }
+      /**
+       * Runtime diagnostics can quote the response body. Keep it in the cause only.
+       * withRetry wraps a parser error in Error and preserves its name.
+       */
+      if (err instanceof Error && err.name === 'SyntaxError') {
+        throw new SyntaxError(`UniProt returned invalid JSON for taxon ${taxonId}.`, {
+          cause: err,
+        });
+      }
+      if (err instanceof TypeError) {
+        throw new TypeError(`UniProt returned an invalid record for taxon ${taxonId}.`, {
+          cause: err,
+        });
+      }
+      if (!optionalReadUnavailable(err, limit.signal.aborted)) throw err;
       ctx.log.warning('Taxon status could not be established; reporting it unchecked', {
         taxonId,
       });
@@ -1656,7 +1670,7 @@ export class UniProtService {
     };
   }
 
-  private normalizeHit(raw: RawEntry): ProteinHit {
+  private normalizeHit(raw: RawEntry, includeGo: boolean, includeXrefs: boolean): ProteinHit {
     const proteinName = this.proteinName(raw);
     return {
       accession: raw.primaryAccession,
@@ -1670,6 +1684,8 @@ export class UniProtService {
       annotationScore: raw.annotationScore ?? 0,
       proteinExistence: raw.proteinExistence ?? 'unknown',
       ...this.firstFunctionSnippet(raw),
+      ...(includeGo ? goAnnotations(raw) : {}),
+      ...(includeXrefs ? crossReferences(raw) : {}),
     };
   }
 
@@ -1830,14 +1846,6 @@ export class UniProtService {
       });
 
     const xrefList = raw.uniProtKBCrossReferences ?? [];
-    const goTerms = xrefList
-      .filter((x) => x.database === 'GO')
-      .map<GoTerm>((x) => {
-        const term = x.properties?.find((p) => p.key === 'GoTerm')?.value ?? '';
-        const aspect = term.slice(0, 1);
-        const evidenceType = x.properties?.find((p) => p.key === 'GoEvidenceType')?.value;
-        return { id: x.id, term: term.slice(2), aspect, ...(evidenceType ? { evidenceType } : {}) };
-      });
 
     const ensemblGenes = [
       ...new Set(
@@ -1854,17 +1862,6 @@ export class UniProtService {
       name: k.name,
       ...(k.category ? { category: k.category } : {}),
     }));
-
-    // Every database the projection fetched, except GO, which goTerms carries. Keyed through a
-    // Map: database names come from upstream, and a `{}` literal resolves `constructor` to its prototype.
-    const xrefIds = new Map<string, string[]>();
-    for (const x of xrefList) {
-      if (x.database === 'GO') continue;
-      const ids = xrefIds.get(x.database);
-      if (ids) ids.push(x.id);
-      else xrefIds.set(x.database, [x.id]);
-    }
-    const xrefs = Object.fromEntries(xrefIds);
 
     // An entry name is ACCESSION-or-mnemonic plus "_" plus the species code (P53_HUMAN).
     const nameSplit = raw.uniProtkbId.lastIndexOf('_');
@@ -1901,9 +1898,9 @@ export class UniProtService {
       ...(domains.length ? { domains } : {}),
       ...(freeText.length ? { comments: freeText } : {}),
       ...(interactions.length ? { interactions } : {}),
-      ...(goTerms.length ? { goTerms } : {}),
+      ...goAnnotations(raw),
       ...(keywords.length ? { keywords } : {}),
-      ...(Object.keys(xrefs).length ? { xrefs } : {}),
+      ...crossReferences(raw),
       ...(ensemblGenes.length ? { ensemblGenes } : {}),
     };
   }
@@ -1993,23 +1990,15 @@ function listTaxa(taxa: RawTaxon[]): string {
     .join('; ');
 }
 
-/**
- * Descendant reference proteomes a taxon lookup reads, in one page. Every species measured on
- * release 2026_04 holds at most 9, so a species fits; a broader taxon is narrowed, never paged.
- */
+/** One page per lookup keeps the candidate list and the request count bounded. */
 export const PROTEOME_CANDIDATE_PAGE = 25;
 
-/**
- * The `ambiguous_proteome` failure for a taxon with no exact reference proteome and several
- * descendant ones: the page read, in UniProt's order, in the message and in `data.candidates`,
- * and `total` in `data.totalCandidates` when established (`undefined`: more follow, count
- * unknown). `content[]` renders the message and hint, never `data`, so the message names every
- * listed candidate. A list short of the total sends the caller to a narrower taxon_id.
- */
+/** Include every listed candidate in the message because text clients cannot see error data. */
 function ambiguousProteome(
   taxonId: number,
   rows: RawProteome[],
   total: number | undefined,
+  field: 'organism_id' | 'taxonomy_id',
 ): McpError {
   const candidates = rows.map((row) => {
     const { upid, organism } = normalizeProteome(row);
@@ -2020,17 +2009,23 @@ function ambiguousProteome(
       (candidate) => `${candidate.upid}: taxon ${candidate.taxonId}, ${candidate.scientificName}`,
     )
     .join('; ');
-  const lead = `No exact reference proteome exists for taxon ${taxonId}, but ${total ?? `at least ${candidates.length + 1}`} descendant reference proteomes do;`;
+  const count = total ?? `at least ${candidates.length + 1}`;
+  const lead =
+    field === 'organism_id'
+      ? `Taxon ${taxonId} has ${count} exact reference proteomes;`
+      : `No exact reference proteome exists for taxon ${taxonId}, but ${count} descendant reference proteomes do;`;
   const data = {
     reason: 'ambiguous_proteome',
     taxonId,
     ...(total === undefined ? {} : { totalCandidates: total }),
     candidates,
   };
-  if (total === candidates.length) {
+  if (total === candidates.length || field === 'organism_id') {
+    const selection =
+      total === candidates.length ? list : `the first ${candidates.length} matches (${list})`;
     return new McpError(
       JsonRpcErrorCode.InvalidParams,
-      `${lead} choose an explicit upid: ${list}.`,
+      `${lead} choose an explicit upid: ${selection}.`,
       data,
     );
   }
@@ -2208,7 +2203,7 @@ function degradedRead(err: unknown, signal: AbortSignal): MappingReadFailure {
 }
 
 /** Optional upstream reads degrade only for operational or endpoint availability failures. */
-function mappingEnrichmentUnavailable(err: unknown, deadlineExpired: boolean): boolean {
+function optionalReadUnavailable(err: unknown, deadlineExpired: boolean): boolean {
   if (
     deadlineExpired &&
     err instanceof Error &&
@@ -2313,11 +2308,11 @@ function mappingFailure(data: RawMappingStatus, jobId: string, cause?: unknown):
       : 'UniProt mapping job failed.',
     {
       reason: 'mapping_failed',
-      recovery: {
-        hint: limit
-          ? 'Submit fewer IDs, use an exact tax_id, or target UniProtKB-Swiss-Prot to reduce mapped results.'
-          : 'Check the submitted identifiers and databases, then submit a fresh mapping job; retry later if the failure persists.',
-      },
+      ...(limit && {
+        recovery: {
+          hint: 'Submit fewer IDs, use an exact tax_id, or target UniProtKB-Swiss-Prot to reduce mapped results.',
+        },
+      }),
     },
     { cause },
   );
@@ -2644,6 +2639,39 @@ function parseFasta(text: string): SequenceRecord[] {
   }
   flush();
   return records;
+}
+
+function goAnnotations(raw: RawEntry): Pick<Entry, 'goTerms'> {
+  const xrefList = raw.uniProtKBCrossReferences ?? [];
+  const goTerms = xrefList
+    .filter((x) => x.database === 'GO')
+    .map<GoTerm>((x) => {
+      const label = x.properties?.find((p) => p.key === 'GoTerm')?.value;
+      const aspect = label?.match(/^([PFC]):/)?.[1];
+      const term = aspect ? label?.slice(2) : label;
+      const evidenceType = x.properties?.find((p) => p.key === 'GoEvidenceType')?.value;
+      return {
+        id: x.id,
+        term: term?.trim() ? term : 'unknown',
+        aspect: aspect ?? 'unknown',
+        ...(evidenceType ? { evidenceType } : {}),
+      };
+    });
+  return goTerms.length ? { goTerms } : {};
+}
+
+function crossReferences(raw: RawEntry): Pick<Entry, 'xrefs'> {
+  const xrefList = raw.uniProtKBCrossReferences ?? [];
+  // Every database the projection fetched, except GO, which goTerms carries. Keyed through a
+  // Map: database names come from upstream, and a `{}` literal resolves `constructor` to its prototype.
+  const xrefIds = new Map<string, string[]>();
+  for (const x of xrefList) {
+    if (x.database === 'GO') continue;
+    const ids = xrefIds.get(x.database);
+    if (ids) ids.push(x.id);
+    else xrefIds.set(x.database, [x.id]);
+  }
+  return xrefIds.size ? { xrefs: Object.fromEntries(xrefIds) } : {};
 }
 
 // --- Init/accessor pattern ---

@@ -1271,24 +1271,29 @@ describe('searchProteins return fields (#34, real service, through runToolContra
     const result = await runToolContract(searchProteins, {
       query: 'gene:EGFR',
       organism_id: 9606,
-      fields: 'accession,ec,cc_subcellular_location,xref_pdb,ft_act_site',
+      fields: 'accession,ec,cc_subcellular_location,ft_domain,ft_act_site',
     });
 
     expect(result.isError).toBeFalsy();
     expect(sentFields(fetchStub)).toBe(IDENTITY_FIELDS);
     const out = result.structuredContent as Out;
     expect(out.results.map((r) => r.accession)).toEqual(['P00533']);
-    expect(out.ignoredFields).toEqual(['ec', 'cc_subcellular_location', 'xref_pdb', 'ft_act_site']);
+    expect(out.ignoredFields).toEqual([
+      'ec',
+      'cc_subcellular_location',
+      'ft_domain',
+      'ft_act_site',
+    ]);
     const notice = required(out.notice, 'the ignored-field notice');
     expect(notice).toContain(
-      'Ignored fields: ec, cc_subcellular_location, xref_pdb, ft_act_site — search hits do not carry them, so they were not requested from UniProt.',
+      'Ignored fields: ec, cc_subcellular_location, ft_domain, ft_act_site — search hits do not carry them, so they were not requested from UniProt.',
     );
     expect(notice).toContain(
-      'uniprot_get_entry returns ec, cc_subcellular_location, xref_pdb, ft_act_site: pass these results\' accessions with fields:"ec,cc_subcellular_location,xref_pdb,ft_act_site".',
+      'uniprot_get_entry returns ec, cc_subcellular_location, ft_domain, ft_act_site: pass these results\' accessions with fields:"ec,cc_subcellular_location,ft_domain,ft_act_site".',
     );
     const text = contentText(result);
     expect(text).toContain(
-      '**Ignored fields:** ec, cc_subcellular_location, xref_pdb, ft_act_site',
+      '**Ignored fields:** ec, cc_subcellular_location, ft_domain, ft_act_site',
     );
     expect(text).toContain(`> ${notice}`);
   });
@@ -1877,10 +1882,10 @@ describe('searchProteins Markdown-shaped upstream text (#59, through runToolCont
     searchMock.mockResolvedValue({ results: [], inactive: [], totalResults: 0 });
     const result = await runToolContract(searchProteins, {
       query: 'gene:TP53',
-      fields: 'accession,xref_pdb',
+      fields: 'accession,xref_notadb',
     });
     const notice = (result.structuredContent as { notice?: string }).notice ?? '';
-    expect(notice).toMatch(/^Ignored fields: xref_pdb — /);
+    expect(notice).toMatch(/^Ignored fields: xref_notadb — /);
     expect(contentText(result)).toContain(`\n> ${notice}`);
 
     // No caller text this tool sends reaches its notice with Markdown in it; the render is

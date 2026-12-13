@@ -110,6 +110,35 @@ it.each([400, 500])('classifies explicit terminal HTTP %i before retrying', asyn
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
+const FAILED_JOB_RECOVERY =
+  'Check the identifiers and databases. UniProt may reuse the same failed job for an identical submission. Split a batch into smaller groups, or retry later for a single ID.';
+
+it('preserves a terminal status without error details and never resubmits the job', async () => {
+  initUniProtService({} as never, {} as never);
+  const fetchStub = routeUpstream((url) =>
+    url.pathname === '/idmapping/run'
+      ? Response.json({ jobId: 'job' })
+      : Response.json({ jobStatus: 'ERROR' }),
+  );
+  vi.stubGlobal('fetch', fetchStub);
+  const result = await runToolContract(mapIds, {
+    from_db: 'UniProtKB_AC-ID',
+    to_db: 'UniParc',
+    ids: ['P04637', 'P38398'],
+  });
+  expect(errorEnvelope(result)).toMatchObject({
+    message: 'UniProt mapping job failed.',
+    data: { reason: 'mapping_failed' },
+  });
+  expect(contentText(result)).toContain('UniProt mapping job failed.');
+  expect(errorEnvelope(result).data?.recovery).toEqual({ hint: FAILED_JOB_RECOVERY });
+  expect(contentText(result)).toContain(FAILED_JOB_RECOVERY);
+  expect(requestedUrls(fetchStub).map((url) => url.pathname)).toEqual([
+    '/idmapping/run',
+    '/idmapping/status/job',
+  ]);
+});
+
 describe('mapping failures that relay an HTML error page', () => {
   /**
    * The status body UniProt returned for job 9OW6QfIxPk (captured 2026-11-23), its
@@ -127,8 +156,6 @@ describe('mapping failures that relay an HTML error page', () => {
       },
     ],
   };
-  const FIXED_RECOVERY =
-    'Check the submitted identifiers and databases, then submit a fresh mapping job; retry later if the failure persists.';
 
   it('fails mapping_failed with a fixed sentence naming the job and code on both surfaces, after one status request', async () => {
     initUniProtService({} as never, {} as never);
@@ -139,8 +166,9 @@ describe('mapping failures that relay an HTML error page', () => {
       code: JsonRpcErrorCode.ValidationError,
       message:
         'UniProt mapping failed: the ID-mapping service failed internally on job 9OW6QfIxPk (error code 50)',
-      data: { reason: 'mapping_failed', recovery: { hint: FIXED_RECOVERY } },
+      data: { reason: 'mapping_failed', recovery: { hint: FAILED_JOB_RECOVERY } },
     });
+    expect(contentText(result)).toContain(FAILED_JOB_RECOVERY);
     expect(contentText(result)).toContain(
       'the ID-mapping service failed internally on job 9OW6QfIxPk (error code 50)',
     );

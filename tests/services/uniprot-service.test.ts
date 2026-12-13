@@ -1611,8 +1611,24 @@ describe('UniProtService — ID mapping loop', () => {
         .mockResolvedValueOnce(jsonResponse({ jobId: 'job-tax' }))
         .mockResolvedValueOnce(jsonResponse({ jobStatus: 'FINISHED' }))
         .mockResolvedValueOnce(jsonResponse({ results: [] }));
+      if (taxId !== undefined) {
+        fetchWithTimeoutMock.mockResolvedValueOnce(
+          jsonResponse({ taxonId: 9606, scientificName: 'Homo sapiens' }),
+        );
+      }
 
-      await service.mapIds('Gene_Name', 'UniProtKB', ['TP53', 'BRCA1'], taxId, 100, ctx());
+      const result = await service.mapIds(
+        'Gene_Name',
+        'UniProtKB',
+        ['TP53', 'BRCA1'],
+        taxId,
+        100,
+        ctx(),
+      );
+      expect(result).toMatchObject({
+        status: 'finished',
+        taxon: taxId === undefined ? 'none' : { taxonId: 9606, status: 'active' },
+      });
       const form = fetchWithTimeoutMock.mock.calls[0]?.[3]?.body as FormData;
       expect(form.get('from')).toBe('Gene_Name');
       expect(form.get('to')).toBe('UniProtKB');
@@ -3667,7 +3683,7 @@ describe('UniProtService — proteomes', () => {
     const sent = new URL(String(fetchWithTimeoutMock.mock.calls[0]?.[0]));
     expect(sent.pathname).toBe('/proteomes/search');
     expect(sent.searchParams.get('query')).toBe('(organism_id:9606) AND (reference:true)');
-    expect(sent.searchParams.get('size')).toBe('1');
+    expect(sent.searchParams.get('size')).toBe('25');
     expect(proteome).toEqual(humanProteome);
   });
 
@@ -3676,6 +3692,8 @@ describe('UniProtService — proteomes', () => {
     await service.getProteome({ upid: 'UP000005640' }, ctx());
     const sent = new URL(String(fetchWithTimeoutMock.mock.calls[0]?.[0]));
     expect(sent.searchParams.get('query')).toBe('(upid:UP000005640)');
+    expect(sent.searchParams.get('size')).toBe('1');
+    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
   });
 
   it('discovers a unique descendant reference proteome only after the exact miss', async () => {
@@ -5010,7 +5028,50 @@ describe('UniProtService — descendant reference-proteome candidates (#58)', ()
     await expect(service.getProteome({ taxonId: 9606 }, ctx())).resolves.toMatchObject({
       upid: 'UP000005640',
     });
-    expect(sent()).toEqual(['(organism_id:9606) AND (reference:true) size=1']);
+    expect(sent()).toEqual(['(organism_id:9606) AND (reference:true) size=25']);
+  });
+
+  it.each([2, 25, 26])(
+    'reports %i exact reference matches without looking up descendants',
+    async (count) => {
+      const rows = synthetic(count).map((row) => ({
+        ...row,
+        taxonomy: { taxonId: 9940, scientificName: 'Ovis aries' },
+      }));
+      serve([], { exact: rows });
+      const error = await expectMcpError(service.getProteome({ taxonId: 9940 }, ctx()));
+      const page = rows.slice(0, 25);
+      expect(error.data).toEqual({
+        reason: 'ambiguous_proteome',
+        taxonId: 9940,
+        totalCandidates: count,
+        candidates: identities(page),
+      });
+      expect(error.message).toContain(`${count} exact reference proteomes`);
+      expect(error.message).toContain(page.map(listed).join('; '));
+      expect(error.message.includes('first 25')).toBe(count > 25);
+      expect(error.message).not.toMatch(/descendant|lower rank|Narrow/);
+      expect(sent()).toEqual(['(organism_id:9940) AND (reference:true) size=25']);
+    },
+  );
+
+  it('does not guess uniqueness or total for a partial exact page without a count', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(
+        { results: [RAW_HUMAN_PROTEOME] },
+        { link: '<https://rest.uniprot.org/proteomes/search?cursor=second>; rel="next"' },
+      ),
+    );
+    const error = await expectMcpError(service.getProteome({ taxonId: 9606 }, ctx()));
+    expect(error.data).toEqual({
+      reason: 'ambiguous_proteome',
+      taxonId: 9606,
+      candidates: identities([RAW_HUMAN_PROTEOME]),
+    });
+    expect(error.message).toContain('at least 2 exact reference proteomes');
+    expect(error.message).toContain('UP000005640');
+    expect(error.message).not.toMatch(/cursor|descendant|lower rank/);
+    expect(sent()).toHaveLength(1);
   });
 
   it('keeps not_found when no descendant reference proteome exists (characterization)', async () => {
@@ -5053,7 +5114,7 @@ describe('UniProtService — descendant reference-proteome candidates (#58)', ()
     expect(error.message).toContain('UP000008614: taxon 685038, Escherichia coli O83:H1');
     expect(error.message).not.toMatch(/https?:|cursor|rest\.uniprot\.org/);
     expect(sent()).toEqual([
-      '(organism_id:562) AND (reference:true) size=1',
+      '(organism_id:562) AND (reference:true) size=25',
       '(taxonomy_id:562) AND (reference:true) size=25',
     ]);
   });
@@ -5076,7 +5137,7 @@ describe('UniProtService — descendant reference-proteome candidates (#58)', ()
     expect(error.message).not.toMatch(/https?:|cursor|rest\.uniprot\.org/);
     // The next link is never followed: one page of 25, after the exact miss.
     expect(sent()).toEqual([
-      '(organism_id:2) AND (reference:true) size=1',
+      '(organism_id:2) AND (reference:true) size=25',
       '(taxonomy_id:2) AND (reference:true) size=25',
     ]);
   });

@@ -17,8 +17,15 @@
 
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
-import { escapeMarkdownInline, markdown, selectSections } from '@cyanheads/mcp-ts-core/utils';
+import { markdown, selectSections } from '@cyanheads/mcp-ts-core/utils';
 import { clamping, countInput, recordDeferral } from '@/mcp-server/tools/input-limits.js';
+import {
+  GoTermsSchema,
+  inlineText,
+  renderGo,
+  renderXrefs,
+  XrefsSchema,
+} from '@/mcp-server/tools/protein-annotations.js';
 import { lengthLabel, moleculeLabel } from '@/mcp-server/tools/protein-format.js';
 import {
   renderUniProtReleases,
@@ -544,24 +551,7 @@ const EntrySchema = z
       .array(InteractionSchema)
       .optional()
       .describe('Binary interaction partners (IntAct). Absent when none.'),
-    goTerms: z
-      .array(
-        z
-          .object({
-            id: z.string().describe('GO identifier, e.g. "GO:0006915".'),
-            term: z.string().describe('GO term label, e.g. "apoptotic process".'),
-            aspect: z.string().describe('GO aspect: P (process), F (function), or C (component).'),
-            evidenceType: z
-              .string()
-              .optional()
-              .describe(
-                'GO evidence code and its assigning source, e.g. "IDA:UniProtKB" or "IEA:InterPro". Omitted when none.',
-              ),
-          })
-          .describe('A Gene Ontology annotation.'),
-      )
-      .optional()
-      .describe('GO annotations. Absent when none.'),
+    goTerms: GoTermsSchema,
     keywords: z
       .array(
         z
@@ -574,15 +564,9 @@ const EntrySchema = z
       )
       .optional()
       .describe('UniProt keywords. Absent when none.'),
-    xrefs: z
-      .record(
-        z.string(),
-        z.array(z.string().describe('A cross-reference identifier in that database.')),
-      )
-      .optional()
-      .describe(
-        'Cross-reference IDs keyed by database name as UniProt spells it. The default record carries PDB, Ensembl, RefSeq, ChEMBL, AlphaFoldDB, InterPro, Pfam, HGNC, MIM, GeneID, and STRING; fields with an xref_ name (e.g. xref_reactome) adds that database. GO terms are in goTerms, never here. Chain a PDB id into protein-mcp-server, a ChEMBL id into chembl. Absent when none.',
-      ),
+    xrefs: XrefsSchema.describe(
+      'Cross-reference IDs keyed by database name as UniProt spells it. The default record carries PDB, Ensembl, RefSeq, ChEMBL, AlphaFoldDB, InterPro, Pfam, HGNC, MIM, GeneID, and STRING; fields with an xref_ name (e.g. xref_reactome) adds that database. GO terms are in goTerms, never here. Chain a PDB id into protein-mcp-server, a ChEMBL id into chembl. Absent when none.',
+    ),
     ensemblGenes: z
       .array(z.string().describe('An Ensembl gene ID, e.g. "ENSG00000141510.20".'))
       .optional()
@@ -1425,21 +1409,12 @@ function formatEntryResult(result: {
           `- ${i.partner}${i.partnerChain ? ` [${i.partnerChain}]` : ''}${i.gene ? ` (${inlineText(i.gene)})` : ''}: ${i.experiments} experiment(s)${i.organismDiffer ? '; partner from another organism' : ''}${i.isoform ? `; for this entry's isoform ${i.isoform}` : ''}${i.chain ? `; for this entry's chain ${i.chain}` : ''}`,
         );
     }
-    if (e.goTerms?.length)
-      lines.push(
-        `**GO:** ${e.goTerms.map((g) => `${g.id} [${inlineText(g.aspect)}] ${inlineText(g.term)}${g.evidenceType ? ` (${inlineText(g.evidenceType)})` : ''}`).join('; ')}`,
-      );
+    if (e.goTerms?.length) lines.push(renderGo(e.goTerms));
     if (e.keywords?.length)
       lines.push(
         `**Keywords:** ${e.keywords.map((k) => `${inlineText(k.name)} (${k.id})${k.category ? ` — ${inlineText(k.category)}` : ''}`).join(', ')}`,
       );
-    if (e.xrefs && Object.keys(e.xrefs).length) {
-      lines.push('**Cross-references:**');
-      for (const [db, ids] of Object.entries(e.xrefs))
-        lines.push(
-          `- ${markdown().inlineCode(db).build()}: ${ids.map((id) => markdown().inlineCode(id).build()).join(', ')}`,
-        );
-    }
+    if (e.xrefs && Object.keys(e.xrefs).length) lines.push(...renderXrefs(e.xrefs));
     if (e.ensemblGenes?.length)
       lines.push(
         `**Ensembl genes:** ${e.ensemblGenes.map((id) => markdown().inlineCode(id).build()).join(', ')}`,
@@ -1470,21 +1445,6 @@ function versionParts(audit: z.infer<typeof EntrySchema>['entryAudit']): string[
       : '',
     audit?.firstPublicDate ? `first public ${inlineText(audit.firstPublicDate)}` : '',
   ].filter(Boolean);
-}
-
-/** An entity-shaped run ending a value (`&amp`, `&#38`), which a `;` written after it completes. */
-const TRAILING_REFERENCE = /&(?=(?:#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,31})$)/;
-
-/**
- * An upstream value as running text, read back exactly as UniProt sent it: `escapeMarkdownInline`,
- * plus a backslash before the `&` of an entity-shaped run that ends the value, since the `;` of a
- * list or clause separator written after it ("…&amp; physiological direction") would complete a
- * reference the escaper, seeing the value alone, leaves open. Identifiers — accessions, feature IDs,
- * RHEA, CHEBI, GO, and keyword IDs, evidence strings — never come through here: their `|` and
- * intraword `_` form no Markdown outside a table.
- */
-function inlineText(value: string): string {
-  return escapeMarkdownInline(value).replace(TRAILING_REFERENCE, '\\&');
 }
 
 /**

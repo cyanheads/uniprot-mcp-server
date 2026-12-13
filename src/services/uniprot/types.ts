@@ -373,6 +373,8 @@ export type ProteinHit = {
   functionSnippet?: string;
   /** The isoform, chain, or peptide the snippet's FUNCTION comment is about, as on `FunctionText`. */
   functionSnippetMolecule?: string;
+  goTerms?: GoTerm[];
+  xrefs?: Record<string, string[]>;
 };
 
 /** A normalized catalytic-activity reaction (Rhea/ChEBI cross-references). */

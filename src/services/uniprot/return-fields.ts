@@ -54,8 +54,7 @@ const ENTRY_MANDATORY_FIELDS = [...MANDATORY_FIELDS, ...ENTRY_AUDIT_FIELDS];
  * small while carrying the provenance signal (reviewed flag, annotation score,
  * protein-existence level) the agent needs to weigh curation quality.
  */
-const DEFAULT_SEARCH_FIELDS =
-  'accession,id,protein_name,gene_names,organism_name,organism_id,length,reviewed,annotation_score,protein_existence,cc_function';
+const DEFAULT_SEARCH_FIELDS = [...MANDATORY_FIELDS, 'cc_function'].join(',');
 
 /**
  * Default UniProtKB `fields` projection for full entries: every kind of
@@ -239,6 +238,195 @@ const ENTRY_FIELD_ALIASES: ReadonlyMap<string, string> = new Map([
   ['rhea', 'cc_catalytic_activity'],
 ]);
 
+/**
+ * Database suffixes from /configure/uniprotkb/result-fields, verified together
+ * against /uniprotkb/search (2026_04). Recheck on refresh: search rejects
+ * xref_pcddb despite listing it. Entry passes unknown xrefs through for validation.
+ */
+const SEARCH_XREFS = [
+  'abasyatlas',
+  'abcd',
+  'agora',
+  'agr',
+  'allergome',
+  'alphafolddb',
+  'alzforum',
+  'antibodypedia',
+  'antifam',
+  'arachnoserver',
+  'araport',
+  'bgee',
+  'bindingdb',
+  'biocyc',
+  'biogrid',
+  'biogrid-orcs',
+  'biomuta',
+  'bmrb',
+  'brenda',
+  'carbonyldb',
+  'card',
+  'cazy',
+  'ccds',
+  'cd-code',
+  'cdd',
+  'cgd',
+  'chebi',
+  'chembl',
+  'chitars',
+  'civic',
+  'cleanex',
+  'clinpgx',
+  'collectf',
+  'complexportal',
+  'conoserver',
+  'corum',
+  'cptac',
+  'cptc',
+  'ctd',
+  'dbsnp',
+  'depod',
+  'dictybase',
+  'dip',
+  'disgenet',
+  'disprot',
+  'dmdm',
+  'dnasu',
+  'drugbank',
+  'drugcentral',
+  'echobase',
+  'eggnog',
+  'elm',
+  'embl',
+  'emdb',
+  'emind',
+  'ensembl',
+  'ensemblbacteria',
+  'ensemblfungi',
+  'ensemblmetazoa',
+  'ensemblplants',
+  'ensemblprotists',
+  'esther',
+  'euhcvdb',
+  'evolutionarytrace',
+  'expressionatlas',
+  'flybase',
+  'funcoup',
+  'funfam',
+  'gene3d',
+  'genecards',
+  'geneid',
+  'genereviews',
+  'generif',
+  'genetree',
+  'genewiki',
+  'genomernai',
+  'glyconnect',
+  'glycosmos',
+  'glygen',
+  'gramene',
+  'guidetopharmacology',
+  'hamap',
+  'hgnc',
+  'hogenom',
+  'hpa',
+  'ic4r',
+  'ideal',
+  'imgt_gene-db',
+  'inparanoid',
+  'intact',
+  'interpro',
+  'iptmnet',
+  'japonicusdb',
+  'jpost',
+  'kegg',
+  'leproma',
+  'maizegdb',
+  'malacards',
+  'mane-select',
+  'massive',
+  'mdposit',
+  'mdrepo',
+  'merops',
+  'metosite',
+  'mgi',
+  'mim',
+  'mint',
+  'moondb',
+  'moonprot',
+  'ncbifam',
+  'ndex',
+  'niagads',
+  'ogp',
+  'oma',
+  'opentargets',
+  'orcid',
+  'orphanet',
+  'orthodb',
+  'pan-go',
+  'panther',
+  'pathwaycommons',
+  'patric',
+  'paxdb',
+  'pdb',
+  'peptideatlas',
+  'peroxibase',
+  'pfam',
+  'pgenn',
+  'pharos',
+  'phi-base',
+  'phosphositeplus',
+  'phylomedb',
+  'pir',
+  'pirsf',
+  'plantreactome',
+  'pombase',
+  'pride',
+  'prints',
+  'pro',
+  'promex',
+  'prosite',
+  'proteomes',
+  'proteomicsdb',
+  'pseudocap',
+  'pubtator',
+  'pumba',
+  'reactome',
+  'rebase',
+  'refseq',
+  'reproduction-2dpage',
+  'rgd',
+  'rnact',
+  'sabio-rk',
+  'sasbdb',
+  'sfld',
+  'sgd',
+  'signalink',
+  'signor',
+  'smart',
+  'smr',
+  'strenda-db',
+  'string',
+  'supfam',
+  'swisslipids',
+  'swisspalm',
+  'tair',
+  'tcdb',
+  'topdownproteomics',
+  'tuberculist',
+  'ucsc',
+  'unicarbkb',
+  'unilectin',
+  'unipathway',
+  'vectorbase',
+  'veupathdb',
+  'vgnc',
+  'wbparasite',
+  'wormbase',
+  'xenbase',
+  'ycharos',
+  'zfin',
+];
+
 /** Return fields a search hit renders. */
 const SEARCH_RETURN_FIELDS: readonly string[] = [
   'accession',
@@ -256,10 +444,21 @@ const SEARCH_RETURN_FIELDS: readonly string[] = [
   'annotation_score',
   'protein_existence',
   'cc_function',
+  'go',
+  'go_id',
+  'go_c',
+  'go_p',
+  'go_f',
 ];
 
 const ENTRY_FIELD_SET: ReadonlySet<string> = new Set(ENTRY_RETURN_FIELDS);
-const SEARCH_FIELD_SET: ReadonlySet<string> = new Set(SEARCH_RETURN_FIELDS);
+const SEARCH_FIELD_SET = new Set([
+  ...SEARCH_RETURN_FIELDS,
+  ...SEARCH_XREFS.map((database) => `xref_${database}`),
+]);
+
+/** The projection vocabulary for the hit input and its ignored-field notice. */
+export const SEARCH_FIELD_LIST = `${SEARCH_RETURN_FIELDS.join(', ')}, and supported cross-reference fields such as xref_interpro`;
 
 /**
  * The shape of a UniProt return-field name, lowercased: words of letters and
@@ -388,7 +587,7 @@ export function ignoredFieldsNotice(ignored: readonly string[], tool: FieldTool)
     `Ignored fields: ${ignored.join(', ')} — ${tool === 'entry' ? 'uniprot_get_entry does not return them' : 'search hits do not carry them'}, so they were not requested from UniProt.`,
   ];
   const viaEntry =
-    tool === 'search' ? ignored.filter((n) => n !== 'sequence' && entryField(n)) : [];
+    tool === 'search' ? ignored.filter((n) => !n.startsWith('xref_') && entryField(n)) : [];
   if (viaEntry.length) {
     parts.push(
       `uniprot_get_entry returns ${viaEntry.join(', ')}: pass these results' accessions with fields:"${viaEntry.join(',')}".`,
@@ -400,7 +599,7 @@ export function ignoredFieldsNotice(ignored: readonly string[], tool: FieldTool)
   parts.push(
     tool === 'entry'
       ? `Supported fields: ${[...ENTRY_RETURN_FIELDS, ...ENTRY_FIELD_ALIASES.keys()].join(', ')}, and any \`xref_<database>\` field, e.g. xref_interpro.`
-      : `Supported fields: ${SEARCH_RETURN_FIELDS.join(', ')}.`,
+      : `Supported fields: ${SEARCH_FIELD_LIST}.`,
   );
   return parts.join(' ');
 }

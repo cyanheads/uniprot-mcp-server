@@ -9,11 +9,16 @@
  */
 
 import { JsonRpcErrorCode, McpError, serviceUnavailable } from '@cyanheads/mcp-ts-core/errors';
-import { createMockContext } from '@cyanheads/mcp-ts-core/testing';
+import { createMockContext, runToolContract } from '@cyanheads/mcp-ts-core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getProteome } from '@/mcp-server/tools/definitions/uniprot-get-proteome.tool.js';
+import { mapIds } from '@/mcp-server/tools/definitions/uniprot-map-ids.tool.js';
+import { searchProteins } from '@/mcp-server/tools/definitions/uniprot-search-proteins.tool.js';
 import { type TaxonStatus, taxonStatusAdvice } from '@/services/uniprot/taxon-status.js';
-import { UniProtService } from '@/services/uniprot/uniprot-service.js';
+import { initUniProtService, UniProtService } from '@/services/uniprot/uniprot-service.js';
 import {
+  contentText,
+  errorEnvelope,
   INACTIVE_TAXA,
   rejectUnmockedFetch,
   requestedUrls,
@@ -111,6 +116,7 @@ describe('UniProtService.taxonStatus — what UniProt taxonomy says of the ID (#
   });
 
   it.each<[string, () => Response | Promise<Response>]>([
+    ['a 403', () => upstreamResponse(403, 'Forbidden', 'Forbidden')],
     ['a 503', () => upstreamResponse(503, 'Service Unavailable', 'Service Unavailable')],
     ['a 500', () => upstreamResponse(500, { messages: ['Internal error'] }, 'Server Error')],
     [
@@ -129,7 +135,6 @@ describe('UniProtService.taxonStatus — what UniProt taxonomy says of the ID (#
           headers: { 'content-type': 'text/html' },
         }),
     ],
-    ['a malformed JSON body', () => upstreamResponse(200, '{"taxonId": 12, "scie')],
     [
       'a stub of an inactive type UniProt does not publish',
       () =>
@@ -157,6 +162,21 @@ describe('UniProtService.taxonStatus — what UniProt taxonomy says of the ID (#
     expect(fetchStub.mock.calls.map(([input]) => String(input))).toEqual([
       'https://rest.uniprot.org/taxonomy/12?format=json',
     ]);
+  });
+
+  it.each([
+    ['{"taxonId": 12, "scie', SyntaxError],
+    [{ taxonId: 12, scientificName: 'Example', lineage: {} }, TypeError],
+  ] as const)('propagates an unreadable response %j after one attempt', async (body, failure) => {
+    const fetchStub = upstream(() => upstreamResponse(200, body));
+    await expect(service.taxonStatus(12, createMockContext())).rejects.toBeInstanceOf(failure);
+    expect(sent(fetchStub)).toEqual(['/taxonomy/12?format=json']);
+  });
+
+  it('propagates unexpected lookup errors outside the unavailable classes unchanged', async () => {
+    const failure = new RangeError('unexpected lookup failure');
+    vi.spyOn(service, 'getTaxonById').mockRejectedValue(failure);
+    await expect(service.taxonStatus(9606, createMockContext())).rejects.toBe(failure);
   });
 
   it('fails a 200 record with neither a name nor an inactive reason as unreadable, never as an inactive taxon', async () => {
@@ -220,6 +240,44 @@ describe('UniProtService.taxonStatus — what UniProt taxonomy says of the ID (#
       service.taxonStatus(74109, createMockContext({ signal: caller.signal })),
     ).rejects.toMatchObject({ code: JsonRpcErrorCode.RequestCancelled });
     expect(fetchStub).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('empty taxon-filtered results with malformed taxonomy responses', () => {
+  it.each([
+    [
+      'search',
+      () => runToolContract(searchProteins, { query: 'gene_exact:ZZZNOTAGENE', organism_id: 9606 }),
+    ],
+    ['proteome', () => runToolContract(getProteome, { taxon_id: 9606 })],
+    ['mapping', () => runToolContract(mapIds, { ticket: 'job' })],
+  ] as const)('fails %s on both surfaces without relaying the body', async (_, call) => {
+    initUniProtService({} as never, {} as never);
+    for (const body of [
+      'private-body',
+      { taxonId: 9606, scientificName: 'private-body', lineage: {} },
+    ]) {
+      const fetchStub = upstream((url) => {
+        if (url.pathname === '/idmapping/status/job')
+          return Response.json({ jobStatus: 'FINISHED' });
+        if (url.pathname === '/idmapping/details/job')
+          return Response.json({ to: 'UniProtKB', taxId: '9606' });
+        if (url.pathname === '/taxonomy/9606') return upstreamResponse(200, body);
+        return Response.json({ results: [] }, { headers: { 'x-total-results': '0' } });
+      });
+      const result = await call();
+      expect(result.isError).toBe(true);
+      const message =
+        typeof body === 'string'
+          ? 'UniProt returned invalid JSON for taxon 9606.'
+          : 'UniProt returned an invalid record for taxon 9606.';
+      expect(errorEnvelope(result).message).toBe(message);
+      expect(contentText(result)).toContain(message);
+      expect(JSON.stringify(result)).not.toContain('private-body');
+      expect(sent(fetchStub).filter((path) => path.startsWith('/taxonomy/'))).toEqual([
+        '/taxonomy/9606?format=json',
+      ]);
+    }
   });
 });
 

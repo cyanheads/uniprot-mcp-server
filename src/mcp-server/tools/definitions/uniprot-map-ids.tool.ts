@@ -251,7 +251,7 @@ export const mapIds = tool('uniprot_map_ids', {
       thrownBy: 'service',
       when: 'UniProt reports a terminal ERROR for the mapping job.',
       recovery:
-        'Check the submitted identifiers and databases, then submit a fresh job with fewer identifiers if a mapping limit was exceeded.',
+        'Check the identifiers and databases. UniProt may reuse the same failed job for an identical submission. Split a batch into smaller groups, or retry later for a single ID.',
     },
     {
       reason: 'missing_inputs',
