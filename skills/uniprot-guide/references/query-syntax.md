@@ -14,6 +14,10 @@ Use the structured query input when the task requires field restrictions or Bool
 
 Parenthesize alternatives before adding constraints. `(gene_exact:gyrA OR gene_exact:recA) AND taxonomy_id:562` restricts both alternatives to E. coli. Preserve the same effective query while paging; changing the biological scope starts a new search.
 
+## Choose the date you mean
+
+Use `date_created:[2002-01-01 TO 2005-12-31]` for entries that first appeared in that interval. Substitute `date_modified` for the most recent entry update or `date_sequence_modified` for the most recent sequence change. A suggested field in `invalid_query` is a spelling or vocabulary match. Check its meaning before retrying.
+
 ## Keep query fields separate from returned fields
 
 The query controls which records match. The return-field projection controls which data UniProt sends for those records. These vocabularies differ: the exact-gene query uses `gene_exact`, while a primary-gene return field is `gene_primary`. Choosing a small projection does not narrow the result set.
@@ -22,8 +26,10 @@ Each tool returns only the fields it can render, and says so when a request name
 
 | Tool | `fields` | A name it cannot return |
 | --- | --- | --- |
-| `uniprot_search_proteins` | Trims each hit to name, gene (including `gene_oln` and `gene_orf`), organism, length, provenance, and `cc_function`. | Left out of the request and listed in `ignoredFields`; the notice points to `uniprot_get_entry`. |
+| `uniprot_search_proteins` and `uniprot_get_proteome` with `include_proteins` | Keep identity and provenance. Request `cc_function` for a snippet, `go` for GO terms and `xref_interpro` for InterPro IDs. | Listed in `ignoredFields`. Use entry for entry-only fields and check unsupported database names against UniProt. |
 | `uniprot_get_entry` | Replaces the default record, which already carries features, comments, and cross-references for every entry section except `mutagenesis` (`ft_mutagen`) and `interactions` (`cc_interaction`). Any `xref_<database>` adds that database to `xrefs`. | Left out of the request and listed in `ignoredFields` (`sequence` belongs to `uniprot_get_sequence`). |
+
+For GO counts across a result set, request `fields: "accession,go,xref_interpro"` once per page. Count `goTerms` by ID and `aspect` and read InterPro IDs from `xrefs`. UniProt can send all three aspects for any of `go_id`, `go_c`, `go_f` and `go_p`. Filter the returned rows before counting. Keep `unknown` aspects separate. Changing `fields` keeps a cursor valid but does not add the new columns to earlier pages.
 
 Return-field names are case-insensitive. Text that is not a field name, or a malformed `xref_` name, is rejected with UniProt's message.
 

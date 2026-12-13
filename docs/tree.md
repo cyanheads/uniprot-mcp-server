@@ -1,6 +1,6 @@
 # uniprot-mcp-server - Directory Structure
 
-Generated on: 2026-12-04 06:52:15
+Generated on: 2026-12-13 20:59:57
 
 ```text
 uniprot-mcp-server/
@@ -164,7 +164,9 @@ uniprot-mcp-server/
 │   │       │   ├── uniprot-map-ids.tool.ts
 │   │       │   └── uniprot-search-proteins.tool.ts
 │   │       ├── input-limits.ts
+│   │       ├── protein-annotations.ts
 │   │       ├── protein-format.ts
+│   │       ├── protein-hit.ts
 │   │       └── release-enrichment.ts
 │   ├── services/
 │   │   └── uniprot/
@@ -173,6 +175,7 @@ uniprot-mcp-server/
 │   │       ├── release-log.ts
 │   │       ├── residue-coverage.ts
 │   │       ├── return-fields.ts
+│   │       ├── search-fields.ts
 │   │       ├── taxon-status.ts
 │   │       ├── types.ts
 │   │       └── uniprot-service.ts
@@ -217,6 +220,7 @@ uniprot-mcp-server/
 │   ├── tools/
 │   │   ├── input-limits.test.ts
 │   │   ├── protein-format.test.ts
+│   │   ├── search-hits.test.ts
 │   │   ├── uniprot-get-entry.tool.test.ts
 │   │   ├── uniprot-get-proteome.tool.test.ts
 │   │   ├── uniprot-get-sequence.tool.test.ts
@@ -250,6 +254,7 @@ uniprot-mcp-server/
 ├── server.json
 ├── tsconfig.build.json
 ├── tsconfig.json
+├── tsconfig.scripts.json
 └── vitest.config.ts
 ```
 

@@ -2,9 +2,9 @@
 
 **Server:** uniprot-mcp-server
 **Version:** 0.4.3
-**Framework:** [@cyanheads/mcp-ts-core](https://www.npmjs.com/package/@cyanheads/mcp-ts-core) `^0.13.26`
+**Framework:** [@cyanheads/mcp-ts-core](https://www.npmjs.com/package/@cyanheads/mcp-ts-core) `^0.13.27`
 **Engines:** Bun ≥1.4.4, Node ≥24.0.0
-**MCP SDK:** `@modelcontextprotocol/server` ^2.4.0
+**MCP SDK:** `@modelcontextprotocol/server` ^2.5.0
 **Zod:** ^4.6.7
 
 > **Read the framework docs first:** `node_modules/@cyanheads/mcp-ts-core/CLAUDE.md` contains the full API reference — builders, Context, error codes, exports, patterns. This file covers server-specific conventions only.
@@ -305,11 +305,14 @@ src/
       release-log.ts                    # Per-call log of the UniProt releases the responses named (`uniprotReleases`)
       residue-coverage.ts               # Which rows of the position-bearing sections cover one residue (`residue` input)
       return-fields.ts                  # `fields` vocabulary: default/mandatory projections, aliases, ignoredFields split
+      search-fields.ts                  # Cached UniProtKB query vocabulary and suggestions for rejected fields
       taxon-status.ts                   # Merged/deleted/unknown taxon status and the sentence an empty taxon-filtered result adds
       types.ts                          # Normalized domain types + ID-mapping enums + AccessionSchema (accession regex)
   mcp-server/
     tools/
       input-limits.ts                   # UNIPROT_CLAMP_LIMITS: countInput(), clampPageSize(), deferral log + counter
+      protein-annotations.ts            # GO and cross-reference schemas and rendering for entries and hits
+      protein-hit.ts                    # Hit schema and field selection shared by search and proteome pages
       protein-format.ts                 # Shared content[] fragments, already-escaped Markdown: moleculeLabel(), lengthLabel(), inactiveDescription(), quoteNotice()
       release-enrichment.ts             # `uniprotReleases` enrichment schema + trailer renderer every tool declares
     tools/definitions/
