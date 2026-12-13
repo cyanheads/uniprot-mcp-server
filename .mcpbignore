@@ -20,6 +20,7 @@
 /devcheck.config.json
 /logs/
 /.cache/
+/.tsbuildinfo*
 /node_modules/.vitest-cache/
 /.vitest/
 /coverage/
