@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.5.0](changelog/0.5.x/0.5.0.md) — 2026-12-13 · ⚠️ Breaking
+
+Choose a UPID when several reference proteomes match a taxon. Search and proteome pages can return GO terms and database IDs directly on each hit.
+
 ## [0.4.3](changelog/0.4.x/0.4.3.md) — 2026-12-03
 
 Evidence strings take UniProt's ECO-code form and reach feature, site, variant, and disease rows; every result names the UniProt release it reflects; merged and deleted taxa are reported; uniprot_map_ids accepts all 93 source and 94 target databases UniProt lists.

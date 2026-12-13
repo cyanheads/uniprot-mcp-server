@@ -1,6 +1,6 @@
 # uniprot-mcp-server - Directory Structure
 
-Generated on: 2026-12-13 20:59:57
+Generated on: 2026-12-13 21:20:32
 
 ```text
 uniprot-mcp-server/
@@ -28,6 +28,7 @@ uniprot-mcp-server/
 │   ├── 0.2.x/
 │   ├── 0.3.x/
 │   ├── 0.4.x/
+│   ├── 0.5.x/
 │   └── template.md
 ├── docs/
 │   ├── design.md
