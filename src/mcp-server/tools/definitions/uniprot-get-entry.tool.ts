@@ -20,9 +20,12 @@ import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { markdown, selectSections } from '@cyanheads/mcp-ts-core/utils';
 import { clamping, countInput, recordDeferral } from '@/mcp-server/tools/input-limits.js';
 import {
+  GeneNamesSchema,
   GoTermsSchema,
   inlineText,
+  ProteinLineageSchema,
   renderGo,
+  renderLineage,
   renderXrefs,
   XrefsSchema,
 } from '@/mcp-server/tools/protein-annotations.js';
@@ -155,13 +158,20 @@ const SiteSchema = FeatureSchema.extend({
 const VariantSchema = z.object({
   description: z.string().optional().describe('Variant description. Omitted when none.'),
   location: LocationSchema.describe('Residue range of the variant.'),
-  original: z.string().optional().describe('Original residue(s). Omitted when not a substitution.'),
+  original: z
+    .string()
+    .optional()
+    .describe('Original residue(s) when supplied. Omitted on deletion.'),
   variation: z
     .string()
     .optional()
     .describe(
-      'Variant residue(s); several substitutions tested at one position are comma-separated, e.g. "A,P". Omitted when not a substitution.',
+      'Variant residue(s) when supplied, comma-separated for several substitutions at one position, e.g. "A,P". Omitted on deletion.',
     ),
+  deletion: z
+    .literal(true)
+    .optional()
+    .describe('True when UniProt marks the residue span as Missing. Omitted otherwise.'),
   featureId: z
     .string()
     .optional()
@@ -305,16 +315,13 @@ const EntrySchema = z
       .array(z.string().describe('An alternative full protein name.'))
       .optional()
       .describe('Alternative full protein names. Absent when none.'),
-    genes: z
-      .array(z.string().describe('A gene name, synonym, ordered-locus name, or ORF name.'))
-      .describe(
-        'Every name of each gene in UniProt order: gene name, synonyms, ordered-locus names (e.g. "b3296", "JW3258"), and ORF names (e.g. "J0580").',
-      ),
+    genes: GeneNamesSchema,
     organism: z
       .object({
         scientificName: z.string().describe('Organism scientific name.'),
         commonName: z.string().optional().describe('Organism common name. Omitted when none.'),
         taxonId: z.number().describe('NCBI taxonomy ID.'),
+        lineage: ProteinLineageSchema,
         mnemonic: z
           .string()
           .optional()
@@ -679,7 +686,7 @@ const isPositionSection = (section: string): boolean =>
 export const getEntry = tool('uniprot_get_entry', {
   title: 'uniprot-mcp-server: get entry',
   description:
-    'Fetch full curated UniProtKB entries by accession in one batch of up to 20 distinct accessions; repeats collapse, and any further accessions return in deferredAccessions to pass as accessions on the next call. Each entry carries alternative names, function, EC numbers and catalytic activity, cofactors, biophysicochemical properties (enzyme kinetics, pH and temperature dependence, redox potential, absorption), active and binding sites with their ligands, subcellular location and membrane topology, disease involvement, PTMs, molecule processing (signal, propeptides, chains), natural variants, isoforms, domains, free-text comments (PTM, pathway, subunit, tissue specificity), GO terms with their evidence, keywords, cross-references, and Ensembl gene IDs; mutagenesis and IntAct interaction partners come back when sections or fields name them. Partial failures do not abort the batch — resolved entries land in succeeded[] and unknown or inactive (merged, demerged, deleted) accessions in failed[], where an inactive accession names its replacement or UniParc ID. Pass fields to trim the upstream projection; a field this tool cannot return (e.g. sequence) is not requested and is listed in ignoredFields with a notice. Each record is measured on its own across both output surfaces: one within 24,000 UTF-8 bytes returns in succeeded[]; a larger one is listed in outlinedEntries with its size instead. Re-call an outlined accession alone, e.g. accessions:["P04637"], for its section outline (kind: "outline", sections with byte sizes), then add sections:["disease","variants"] to select sections. sections takes exactly one accession; trim a batch with fields instead. All returned list items and cross-reference IDs render in full. A large list section pages with section_limit/section_offset on a re-call naming that one section. To see what is annotated at one residue, pass residue with one accession, e.g. accessions:["P04637"], residue:175, sections:["variants","domains"]: each position-bearing section keeps only its rows covering that canonical position, and residueCoverage counts the covered, excluded, and total rows per section. This tool does not search: accessions come from uniprot_search_proteins.results[].accession or uniprot_map_ids. Strip any isoform suffix (P04637-2 to P04637) before calling.',
+    'Fetch full curated UniProtKB entries by accession in one batch of up to 20 distinct accessions; repeats collapse, and any further accessions return in deferredAccessions to pass as accessions on the next call. Each entry carries alternative names, function, EC numbers and catalytic activity, cofactors, biophysicochemical properties (enzyme kinetics, pH and temperature dependence, redox potential, absorption), active and binding sites with their ligands, subcellular location and membrane topology, disease involvement, PTMs, molecule processing (signal, propeptides, chains), natural variants, isoforms, domains, free-text comments (PTM, pathway, subunit, tissue specificity), GO terms with their evidence, keywords, cross-references, and Ensembl gene IDs; mutagenesis and IntAct interaction partners come back when sections or fields name them. Partial failures do not abort the batch — resolved entries land in succeeded[] and unknown or inactive (merged, demerged, deleted) accessions in failed[], where an inactive accession names its replacement or UniParc ID. Keep the same fields on follow-up calls. Pass fields to trim the upstream projection; a field this tool cannot return (e.g. sequence) is not requested and is listed in ignoredFields with a notice. Each record is measured on its own across both output surfaces: one within 24,000 UTF-8 bytes returns in succeeded[]; a larger one is listed in outlinedEntries with its size instead. Re-call an outlined accession alone, e.g. accessions:["P04637"], for its section outline (kind: "outline", sections with byte sizes), then add sections:["disease","variants"] to select sections. sections takes exactly one accession; trim a batch with fields instead. All returned list items and cross-reference IDs render in full. A large list section pages with section_limit/section_offset on a re-call naming that one section. To see what is annotated at one residue, pass residue with one accession, e.g. accessions:["P04637"], residue:175, sections:["variants","domains"]: each position-bearing section keeps only its rows covering that canonical position, and residueCoverage counts the covered, excluded, and total rows per section. This tool does not search: accessions come from uniprot_search_proteins.results[].accession or uniprot_map_ids. Strip any isoform suffix (P04637-2 to P04637) before calling.',
   annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
   input: z.object({
     accessions: z
@@ -715,7 +722,7 @@ export const getEntry = tool('uniprot_get_entry', {
       .string()
       .optional()
       .describe(
-        'Comma-separated UniProtKB return-field names to fetch in place of the default record, e.g. "accession,cc_function,ft_variant,xref_pdb" — trims a batch. Omit for the default record. The identity fields always come back. Names are case-insensitive; keywordid is sent as keyword and rhea as cc_catalytic_activity. Any xref_ field (e.g. xref_reactome) fills xrefs. A field this tool does not return (e.g. sequence, which uniprot_get_sequence returns, or ft_helix) is not requested from UniProt and comes back in ignoredFields with a notice listing the supported fields. An xref_ database UniProt does not know, or text that is not a field name, fails invalid_fields with UniProt\'s message.',
+        'Comma-separated UniProtKB return-field names to fetch in place of the default record, e.g. "accession,cc_function,ft_variant,xref_pdb" — trims a batch. Omit for the default record. Keep the same fields when retrieving or paging sections. The identity fields always come back. Request lineage for ancestors with taxon IDs. Choose gene_primary, gene_synonym, gene_oln or gene_orf to narrow gene names, or gene_names for all. Names are case-insensitive. The alias keywordid is sent as keyword and rhea as cc_catalytic_activity. Any xref_ field (e.g. xref_reactome) fills xrefs. A field this tool does not return (e.g. sequence, which uniprot_get_sequence returns, or ft_helix) is not requested from UniProt and comes back in ignoredFields with a notice listing the supported fields. An xref_ database UniProt does not know, or text that is not a field name, fails invalid_fields with UniProt\'s message.',
       ),
     sections: z
       .array(
@@ -740,7 +747,7 @@ export const getEntry = tool('uniprot_get_entry', {
       .min(0)
       .optional()
       .describe(
-        "Zero-based index of the first item in the windowed section. Defaults to 0. Pass the previous response's nextOffset to page forward, keeping residue when it was set. Same requirements as section_limit; set without section_limit, returns every item from this index on.",
+        "Zero-based index of the first item in the windowed section. Defaults to 0. Pass the previous response's nextOffset to page forward, keeping fields and residue when set. Same requirements as section_limit; set without section_limit, returns every item from this index on.",
       ),
     residue: z
       .number()
@@ -863,7 +870,7 @@ export const getEntry = tool('uniprot_get_entry', {
       .number()
       .optional()
       .describe(
-        'section_offset for the next window (same section_limit, and the same residue when set). Present while items remain.',
+        'section_offset for the next window (same section_limit, keeping fields and residue when set). Present while items remain.',
       ),
     absentSections: z
       .array(z.string().describe('A requested section key the record does not carry.'))
@@ -1031,6 +1038,7 @@ export const getEntry = tool('uniprot_get_entry', {
     }
     // A requested field the record cannot carry is not fetched; the call answers without it and says so.
     const { fields: upstreamFields, ignored } = entryFieldRequest(input.fields, sections);
+    const keepFields = input.fields && /[^,\s]/u.test(input.fields) ? ' Keep the same fields.' : '';
     if (ignored.length > 0) {
       ctx.enrich({ ignoredFields: ignored });
       notices.push(ignoredFieldsNotice(ignored, 'entry'));
@@ -1141,18 +1149,23 @@ export const getEntry = tool('uniprot_get_entry', {
         if (section in projected) projected[section] = items.slice(offset, end);
         ctx.enrich.total(items.length);
         if (input.section_limit !== undefined && end < items.length) {
+          notices.push(
+            `${items.length - end} of ${items.length} items in ${section}${covering} remain. Re-call with section_offset:${end} (same section_limit${covering ? ' and residue' : ''}) for the next window.${keepFields}`,
+          );
           ctx.enrich.truncated({
             shown: end - offset,
             cap: input.section_limit,
-            guidance: `${items.length - end} of ${items.length} items in ${section}${covering} remain. Re-call with section_offset:${end} (same section_limit${covering ? ' and residue' : ''}) for the next window.`,
+            guidance: notices.join(' '),
           });
           ctx.enrich({ nextOffset: end });
-        } else if (items.length > 0 && offset >= items.length) {
-          notices.push(
-            `section_offset ${offset} is past the end of ${section}, which holds ${items.length} item(s)${covering} — page with section_offset below ${items.length}${covering ? ', keeping residue' : ''}.`,
-          );
+        } else {
+          if (items.length > 0 && offset >= items.length) {
+            notices.push(
+              `section_offset ${offset} is past the end of ${section}, which holds ${items.length} item(s)${covering} — page with section_offset below ${items.length}${covering ? ', keeping residue' : ''}.${keepFields}`,
+            );
+          }
+          sendNotices();
         }
-        sendNotices();
         return {
           kind: 'full' as const,
           succeeded: [projected as unknown as Entry],
@@ -1174,7 +1187,7 @@ export const getEntry = tool('uniprot_get_entry', {
           }))
           .sort((a, b) => b.bytes - a.bytes);
         notices.push(
-          `Re-call with accessions:["${entry.accession}"]${input.residue === undefined ? '' : `, residue:${input.residue},`} and sections:[...] to retrieve selected sections; use section_limit and section_offset for one list section.`,
+          `Re-call with accessions:["${entry.accession}"]${input.residue === undefined ? '' : `, residue:${input.residue},`} and sections:[...] to retrieve selected sections; use section_limit and section_offset for one list section.${keepFields}`,
         );
         sendNotices();
         return { kind: 'outline' as const, sections: outlinedSections, ...residueOut };
@@ -1200,7 +1213,7 @@ export const getEntry = tool('uniprot_get_entry', {
     });
     if (outlinedEntries.length > 0) {
       notices.push(
-        `${outlinedEntries.length} record(s) exceed ${INLINE_BUDGET_BYTES.toLocaleString('en-US')} bytes alone and are listed in outlinedEntries, not inlined — re-call each alone for its section outline: ${outlinedEntries.map((e) => `accessions:["${e.accession}"]`).join(', ')}.`,
+        `${outlinedEntries.length} record(s) exceed ${INLINE_BUDGET_BYTES.toLocaleString('en-US')} bytes alone and are listed in outlinedEntries, not inlined — re-call each alone for its section outline: ${outlinedEntries.map((e) => `accessions:["${e.accession}"]`).join(', ')}.${keepFields}`,
       );
     }
     sendNotices();
@@ -1237,13 +1250,15 @@ function formatEntryResult(result: {
 
   if (result.sections?.length) {
     // Outline arm: a single oversized record returned as a section listing.
-    lines.push('Record too large — re-call with sections:[...] to pull only what you need.');
+    lines.push(
+      'Record too large — re-call with sections:[...] to pull only what you need. Keep fields if set.',
+    );
     if (covering) lines.push(`Position-bearing section sizes count only the rows${covering}.`);
     for (const s of result.sections) lines.push(`- **${s.name}** — ${s.bytes} bytes`);
   }
   if (result.outlinedEntries?.length)
     lines.push(
-      `**Outlined entries** — over ${INLINE_BUDGET_BYTES.toLocaleString('en-US')} bytes alone, not inlined:`,
+      `**Outlined entries** — over ${INLINE_BUDGET_BYTES.toLocaleString('en-US')} bytes alone, not inlined. Keep fields if set.`,
     );
   for (const e of result.outlinedEntries ?? [])
     lines.push(
@@ -1274,6 +1289,7 @@ function formatEntryResult(result: {
     lines.push(
       `**Organism:** ${inlineText(scientificName)}${commonName ? ` (${inlineText(commonName)})` : ''}${mnemonic ? ` "${inlineText(mnemonic)}"` : ''} [taxon ${taxonId}]`,
     );
+    if (e.organism.lineage) lines.push(renderLineage(e.organism.lineage));
     if (e.genes.length) lines.push(`**Genes:** ${e.genes.map(inlineText).join(', ')}`);
     const version = versionParts(e.entryAudit);
     if (version.length) lines.push(`**Version:** ${version.join(' · ')}`);
@@ -1495,7 +1511,12 @@ function featureLine(f: z.infer<typeof FeatureSchema>, marker = '', detail = '')
 
 /** A residue change — a natural variant or a mutagenesis row — with its cross-references, closed by its evidence. */
 function residueChangeLine(v: z.infer<typeof VariantSchema>): string {
-  return `- ${locationSpan(v.location)}${v.original && v.variation ? ` ${inlineText(v.original)}→${inlineText(v.variation)}` : ''}${v.featureId ? ` [${v.featureId}]` : ''}${v.description ? `: ${inlineText(v.description)}` : ''}${evidenceMark(v.evidence)}`;
+  let change = '';
+  if (v.original && v.variation) change = ` ${inlineText(v.original)}→${inlineText(v.variation)}`;
+  else if (v.original) change = ` original: ${inlineText(v.original)}`;
+  else if (v.variation) change = ` variation: ${inlineText(v.variation)}`;
+  if (v.deletion) change += ' Missing (deletion)';
+  return `- ${locationSpan(v.location)}${change}${v.featureId ? ` [${v.featureId}]` : ''}${v.description ? `: ${inlineText(v.description)}` : ''}${evidenceMark(v.evidence)}`;
 }
 
 /** The location modifiers UniProt's notation marks on the bound itself. */

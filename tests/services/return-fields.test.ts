@@ -29,6 +29,36 @@ function supportedList(notice: string): string[] {
   return notice.slice(start, notice.indexOf(', and any ')).split(', ');
 }
 
+describe.each([
+  ['search', searchFieldRequest, searchFieldsParam],
+  ['entry', entryFieldRequest, entryFieldsParam],
+] as const)('%s gene and lineage projections', (_, request, param) => {
+  it.each(['gene_primary', 'gene_synonym', 'gene_oln', 'gene_orf'])(
+    'requests %s without the blanket gene selector',
+    (selector) => {
+      const sent = param(request(selector.toUpperCase()).fields).split(',');
+      expect(sent).toContain(selector);
+      expect(sent).not.toContain('gene_names');
+    },
+  );
+
+  it('keeps lineage with multiple gene categories and ignores only unknown names', () => {
+    expect(request(' Lineage,GENE_OLN,gene_primary,other')).toEqual({
+      fields: 'lineage,gene_oln,gene_primary',
+      ignored: ['other'],
+    });
+  });
+
+  it.each([undefined, 'accession', 'not_supported', 'GENE_NAMES,gene_primary'])(
+    'keeps every gene category and omits lineage for %s',
+    (fields) => {
+      const sent = param(request(fields).fields).split(',');
+      expect(sent).toContain('gene_names');
+      expect(sent).not.toContain('lineage');
+    },
+  );
+});
+
 describe('default projections', () => {
   const defaults = entryFieldsParam(undefined).split(',');
 
@@ -343,13 +373,14 @@ describe('ignoredFieldsNotice', () => {
     expect(notice).not.toContain('uniprot_get_entry returns');
     expect(notice.endsWith(', and any `xref_<database>` field, e.g. xref_interpro.')).toBe(true);
     const supported = supportedList(notice);
-    // 82 return fields (15 identity, 5 audit, 7 structured comments, 5 biophysicochemical,
-    // 18 free-text, 26 features, 6 GO/keyword) + 2 aliases.
-    expect(supported).toHaveLength(84);
+    /** 83 return fields (15 identity, lineage, 5 audit, 7 structured comments,
+     * 5 biophysicochemical, 18 free-text, 26 features, 6 GO/keyword) + 2 aliases. */
+    expect(supported).toHaveLength(85);
     for (const field of [
       'accession',
       'ec',
       'gene_oln',
+      'lineage',
       'cc_ptm',
       'kinetics',
       'ph_dependence',
@@ -369,7 +400,7 @@ describe('ignoredFieldsNotice', () => {
 
   it('routes search fields an entry returns to uniprot_get_entry, in one re-call', () => {
     expect(ignoredFieldsNotice(['ec', 'xref_notadb', 'ft_helix', 'keywordid'], 'search')).toBe(
-      'Ignored fields: ec, xref_notadb, ft_helix, keywordid — search hits do not carry them, so they were not requested from UniProt. uniprot_get_entry returns ec, keywordid: pass these results\' accessions with fields:"ec,keywordid". Supported fields: accession, id, protein_name, gene_names, gene_primary, gene_synonym, gene_oln, gene_orf, organism_name, organism_id, length, reviewed, annotation_score, protein_existence, cc_function, go, go_id, go_c, go_p, go_f, and supported cross-reference fields such as xref_interpro.',
+      'Ignored fields: ec, xref_notadb, ft_helix, keywordid — search hits do not carry them, so they were not requested from UniProt. uniprot_get_entry returns ec, keywordid: pass these results\' accessions with fields:"ec,keywordid". Supported fields: accession, id, protein_name, gene_names, gene_primary, gene_synonym, gene_oln, gene_orf, organism_name, organism_id, lineage, length, reviewed, annotation_score, protein_existence, cc_function, go, go_id, go_c, go_p, go_f, and supported cross-reference fields such as xref_interpro.',
     );
   });
 

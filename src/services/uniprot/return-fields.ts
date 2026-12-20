@@ -17,7 +17,7 @@
  * provenance (`0` score, `unknown` existence). `protein_name` carries the
  * sequence flags (Fragment, Precursor) that qualify `length`. These are always
  * merged into the upstream request so a custom `fields` trims sections without
- * dropping identity.
+ * dropping identity. Specific gene categories can replace gene_names.
  */
 const MANDATORY_FIELDS = [
   'accession',
@@ -45,6 +45,8 @@ const ENTRY_AUDIT_FIELDS = [
   'date_sequence_modified',
   'date_created',
 ] as const;
+
+const GENE_CATEGORIES = ['gene_primary', 'gene_synonym', 'gene_oln', 'gene_orf'];
 
 /** The columns every entry request carries, whatever its projection: identity, then audit. */
 const ENTRY_MANDATORY_FIELDS = [...MANDATORY_FIELDS, ...ENTRY_AUDIT_FIELDS];
@@ -142,12 +144,10 @@ const ENTRY_RETURN_FIELDS: readonly string[] = [
   'protein_name',
   'ec',
   'gene_names',
-  'gene_primary',
-  'gene_synonym',
-  'gene_oln',
-  'gene_orf',
+  ...GENE_CATEGORIES,
   'organism_name',
   'organism_id',
+  'lineage',
   'length',
   'reviewed',
   'annotation_score',
@@ -433,12 +433,10 @@ const SEARCH_RETURN_FIELDS: readonly string[] = [
   'id',
   'protein_name',
   'gene_names',
-  'gene_primary',
-  'gene_synonym',
-  'gene_oln',
-  'gene_orf',
+  ...GENE_CATEGORIES,
   'organism_name',
   'organism_id',
+  'lineage',
   'length',
   'reviewed',
   'annotation_score',
@@ -564,7 +562,13 @@ function fieldsParam(
   mandatory: readonly string[],
 ): string {
   if (fields === undefined) return defaults;
-  return [...new Set([...mandatory, ...fieldTokens(fields)])].join(',');
+  const selected = fieldTokens(fields);
+  const sent = new Set([...mandatory, ...selected]);
+  // UniProt returns every category when gene_names accompanies a narrower selector.
+  if (!selected.includes('gene_names') && GENE_CATEGORIES.some((name) => sent.has(name))) {
+    sent.delete('gene_names');
+  }
+  return [...sent].join(',');
 }
 
 /** The `fields` parameter of an entry fetch (`fieldsParam`), the audit fields always among them. */

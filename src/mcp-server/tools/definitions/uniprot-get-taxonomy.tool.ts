@@ -11,6 +11,7 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
+import { LineageEntrySchema } from '@/mcp-server/tools/protein-annotations.js';
 import { quoteNotice } from '@/mcp-server/tools/protein-format.js';
 import {
   renderUniProtReleases,
@@ -19,15 +20,6 @@ import {
 import type { TaxonChild, TaxonChildrenPage } from '@/services/uniprot/types.js';
 import { TAXON_CHILDREN_PAGE_SIZE } from '@/services/uniprot/types.js';
 import { getUniProtService } from '@/services/uniprot/uniprot-service.js';
-
-const LineageEntrySchema = z
-  .object({
-    taxonId: z.number().describe('NCBI taxonomy ID of the lineage node.'),
-    scientificName: z.string().describe('Scientific name of the lineage node.'),
-    commonName: z.string().optional().describe('Common name of the node. Omitted when none.'),
-    rank: z.string().describe('Taxonomic rank, e.g. "phylum", "clade", "no rank".'),
-  })
-  .describe('A node in the lineage, ordered root → near.');
 
 export const getTaxonomy = tool('uniprot_get_taxonomy', {
   title: 'uniprot-mcp-server: get taxonomy',

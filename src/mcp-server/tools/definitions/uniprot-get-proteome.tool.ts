@@ -13,7 +13,7 @@ import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { activeServerConfig, getServerConfig } from '@/config/server-config.js';
 import { clampPageSize, countInput, PAGE_SIZE_CAP } from '@/mcp-server/tools/input-limits.js';
-import { renderGo, renderXrefs } from '@/mcp-server/tools/protein-annotations.js';
+import { renderGo, renderLineage, renderXrefs } from '@/mcp-server/tools/protein-annotations.js';
 import { lengthLabel, moleculeLabel, quoteNotice } from '@/mcp-server/tools/protein-format.js';
 import {
   HitFieldsSchema,
@@ -76,7 +76,7 @@ export const getProteome = tool('uniprot_get_proteome', {
       .positive()
       .optional()
       .describe(
-        `NCBI taxon ID, e.g. 9606 for human. Resolves a unique exact reference proteome and checks descendants only if there is no exact match. Multiple matches fail ambiguous_proteome with up to ${PROTEOME_CANDIDATE_PAGE} candidates (UPID, taxon ID, name) and the total when known. Choose a UPID, or narrow taxon_id for descendant matches. Provide this OR upid, not both.`,
+        `NCBI taxon ID, e.g. 9606 for human. Resolves a unique exact reference proteome and checks descendants only if there is no exact match. Multiple matches fail ambiguous_proteome with up to ${PROTEOME_CANDIDATE_PAGE} candidates (UPID, taxon ID, name and, when available, protein count, assembly accession and modification date) and the total when known. Choose a UPID, or narrow taxon_id for descendant matches. Provide this OR upid, not both.`,
       ),
     include_proteins: z
       .boolean()
@@ -88,7 +88,7 @@ export const getProteome = tool('uniprot_get_proteome', {
       .string()
       .optional()
       .describe(
-        'Optional UniProtKB Lucene filter to narrow the protein list, e.g. "reviewed:true AND keyword:KW-0067". Only applies when include_proteins is true. Filter by first publication with date_created:[2002-01-01 TO 2005-12-31], by last entry change with date_modified or by last sequence change with date_sequence_modified.',
+        'Optional UniProtKB Lucene filter to narrow the protein list, e.g. "reviewed:true AND keyword:KW-0067". Only applies when include_proteins is true. A blank query lists all proteins. Repeat a nonblank filter exactly when paging, including whitespace. Filter by first publication with date_created:[2002-01-01 TO 2005-12-31], by last entry change with date_modified or by last sequence change with date_sequence_modified.',
       ),
     fields: HitFieldsSchema.describe(
       `Only applies when include_proteins is true. ${HitFieldsSchema.description}`,
@@ -237,7 +237,7 @@ export const getProteome = tool('uniprot_get_proteome', {
       reason: 'ambiguous_proteome',
       code: JsonRpcErrorCode.InvalidParams,
       thrownBy: 'service',
-      when: `Several reference proteomes match the exact taxon, or several descendants match after an exact miss. The message and error.data.candidates (upid, taxonId, scientificName) list up to ${PROTEOME_CANDIDATE_PAGE} in UniProt's order. error.data.totalCandidates gives the total when known. An incomplete descendant list also offers a narrower taxon_id.`,
+      when: `Several reference proteomes match the exact taxon, or several descendants match after an exact miss. The message and error.data.candidates list up to ${PROTEOME_CANDIDATE_PAGE} in UniProt's order with upid, taxonId, scientificName and, when available, proteinCount, genomeAssembly and modified. error.data.totalCandidates gives the total when known. An incomplete descendant list also offers a narrower taxon_id.`,
       recovery: 'Re-call with upid set to one of the candidates the message lists.',
     },
     {
@@ -288,8 +288,9 @@ export const getProteome = tool('uniprot_get_proteome', {
     }
     // The filter is sent as "proteome:<upid> AND (<query>)"; a stray ")" would close that
     // group early, so an unbalanced filter is rejected before any request.
-    const unbalanced =
-      input.include_proteins && input.query ? unbalancedParenthesis(input.query) : undefined;
+    // Existing cursors bind to the exact filter, including padding.
+    const query = input.include_proteins && input.query?.trim() ? input.query : undefined;
+    const unbalanced = query ? unbalancedParenthesis(query) : undefined;
     if (unbalanced) {
       throw ctx.fail('invalid_query', `Unbalanced parentheses in query: ${unbalanced}.`);
     }
@@ -323,14 +324,14 @@ export const getProteome = tool('uniprot_get_proteome', {
       cap = pageSize.applied;
       if (pageSize.notice) notices.push(pageSize.notice);
     }
-    const effectiveQuery = proteomeQuery(proteome.upid, input.query);
+    const effectiveQuery = proteomeQuery(proteome.upid, query);
     const cursor = queryCursor.decode(input.cursor, 'uniprot_get_proteome', effectiveQuery);
     let page: ProteomeProteinPage;
     try {
       page = await service.getProteomeProteins(
         proteome.upid,
         {
-          ...(input.query ? { query: input.query } : {}),
+          ...(query ? { query } : {}),
           ...hitProjection(input.fields, ctx, notices),
           size: cap,
           ...(cursor ? { cursor } : {}),
@@ -355,10 +356,10 @@ export const getProteome = tool('uniprot_get_proteome', {
     }
 
     ctx.enrich({ totalProteinsMatched: page.totalResults });
-    if (input.query) ctx.enrich({ query: input.query });
+    if (query) ctx.enrich({ query });
     if (!page.proteins.length)
       notices.push(
-        `No proteins matched${input.query ? ` the filter "${input.query}"` : ' this proteome page'}.`,
+        `No proteins matched${query ? ` the filter "${query}"` : ' this proteome page'}.`,
       );
     // truncated() writes the notice too (last-wins), so a truncated page carries the others in its guidance.
     if (page.cursor) {
@@ -422,6 +423,7 @@ export const getProteome = tool('uniprot_get_proteome', {
         lines.push(
           `  ${hit.reviewed ? 'reviewed' : 'unreviewed'} · score ${hit.annotationScore}/5 · ${lengthLabel(hit.length, hit.sequenceFlags)} · ${esc(hit.proteinExistence)} · ${esc(hit.organism.scientificName)}${hit.organism.commonName ? ` (${esc(hit.organism.commonName)})` : ''} [taxon ${hit.organism.taxonId}]`,
         );
+        if (hit.organism.lineage) lines.push(`  ${renderLineage(hit.organism.lineage)}`);
         // A molecule comes only with a snippet; it leads the text, as on uniprot_get_entry function rows.
         if (hit.functionSnippet)
           lines.push(`  ${moleculeLabel(hit.functionSnippetMolecule)}${esc(hit.functionSnippet)}`);

@@ -835,6 +835,8 @@ describe('searchProteins unbalanced parentheses (through runToolContract)', () =
 describe('searchProteins literal text and descendant scope', () => {
   it.each([
     ['kinase apoptosis', '(kinase apoptosis) AND reviewed:true'],
+    ['-', String.raw`(\-) AND reviewed:true`],
+    ['NOT\tkinase  βAND', '("NOT"\tkinase  βAND) AND reviewed:true'],
     ['IL-6 receptor: signaling', String.raw`(IL\-6 receptor\: signaling) AND reviewed:true`],
     [
       'ATP synthase [mitochondrial]',
@@ -843,7 +845,10 @@ describe('searchProteins literal text and descendant scope', () => {
     ['kinase ~ apoptosis^2', String.raw`(kinase \~ apoptosis\^2) AND reviewed:true`],
     ['kinase (apoptosis', String.raw`(kinase \(apoptosis) AND reviewed:true`],
     ['🧬 kinase)', String.raw`(🧬 kinase\)) AND reviewed:true`],
-    ['p53* + kinase?', String.raw`(p53\* \+ kinase\?) AND reviewed:true`],
+    ['p53* + kinase?', String.raw`("p53*" \+ "kinase?") AND reviewed:true`],
+    ['AND* OR  *NOT?', '("AND*" "OR"  "*NOT?") AND reviewed:true'],
+    ['p53?\t*', '("p53?"\t"*") AND reviewed:true'],
+    ['p53"? foo*\\', String.raw`("p53\"?" "foo*\\") AND reviewed:true`],
     [
       'kinase AND NOT apoptosis OR TP53',
       '(kinase "AND" "NOT" apoptosis "OR" TP53) AND reviewed:true',
@@ -891,6 +896,29 @@ describe('searchProteins literal text and descendant scope', () => {
     expect(searchMock).not.toHaveBeenCalled();
   });
 
+  it.each(['?', '*', '???', ' * ? ', '\t?*\n*\u00a0?'])(
+    'rejects wildcard-only text %j before searching',
+    async (text_search) => {
+      const result = await runToolContract(searchProteins, { text_search });
+      expect(searchMock).not.toHaveBeenCalled();
+      expect(errorEnvelope(result)).toMatchObject({
+        code: JsonRpcErrorCode.InvalidParams,
+        message: expect.stringContaining('wildcards'),
+        data: { reason: 'invalid_query', recovery: { hint: expect.stringContaining('query') } },
+      });
+      expect(contentText(result)).toContain('wildcards');
+    },
+  );
+
+  it('passes wildcard syntax through in query only', async () => {
+    searchMock.mockResolvedValue(onePage);
+    const result = await runToolContract(searchProteins, { query: 'kin?se' });
+    expect(result.structuredContent).toMatchObject({
+      effectiveQuery: '(kin?se) AND reviewed:true',
+    });
+    expect(contentText(result)).toContain('(kin?se) AND reviewed:true');
+  });
+
   it('does not offer field syntax as a remedy for literal text with no matches', async () => {
     searchMock.mockResolvedValue({ results: [], inactive: [], totalResults: 0 });
     const result = await runToolContract(searchProteins, { text_search: 'kinase ~ nothing' });
@@ -904,7 +932,7 @@ describe('searchProteins literal text and descendant scope', () => {
 
   // Thread-CPU oracle: a wall-clock timeout measures machine load, not this code (timeout 0).
   // An accession-shaped token sends the whole text through the OR-condition count (#44).
-  it.each(['NOT ( [ ', '  \r\n', '\\', '§1 x', 'Q15086 OR '])(
+  it.each(['NOT ( [ ', '  \r\n', '\\', '§1 x', 'Q15086 OR ', 'x*\\?"', '? * '])(
     'assembles long plain text with bounded CPU growth: %j',
     async (unit) => {
       searchMock.mockResolvedValue(onePage);

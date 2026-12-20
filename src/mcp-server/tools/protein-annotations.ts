@@ -1,9 +1,45 @@
 /**
- * @fileoverview GO and database references shared by UniProtKB entries and hits.
+ * @fileoverview Lineages, GO and database references shared by UniProtKB entries and hits.
  * @module mcp-server/tools/protein-annotations
  */
 import { z } from '@cyanheads/mcp-ts-core';
 import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
+
+/** The gene list is required even when no selected names exist. */
+export const GeneNamesSchema = z
+  .array(z.string().describe('A gene name, synonym, ordered-locus name, or ORF name.'))
+  .describe(
+    'Selected names of each gene in UniProt order: primary, synonyms, ordered-locus names and ORF names. All categories by default or with gene_names.',
+  );
+
+/** Taxonomy records carry a rank for each ancestor. */
+export const LineageEntrySchema = z
+  .object({
+    taxonId: z.number().describe('NCBI taxonomy ID of the lineage node.'),
+    scientificName: z.string().describe('Scientific name of the lineage node.'),
+    commonName: z.string().optional().describe('Common name of the node. Omitted when none.'),
+    rank: z.string().describe('Taxonomic rank, e.g. "phylum", "clade", "no rank".'),
+  })
+  .describe('A node in the lineage, ordered root → near.');
+
+/** UniProtKB may omit the rank on a protein's ancestor. */
+export const ProteinLineageSchema = z
+  .array(
+    LineageEntrySchema.partial({ rank: true }).describe('An ancestor in root-to-parent order.'),
+  )
+  .optional()
+  .describe(
+    'All ancestors in UniProt order, including hidden nodes. Only when lineage is requested and available.',
+  );
+
+/** Render every ancestor, retaining any common name and rank. */
+export function renderLineage(nodes: NonNullable<z.infer<typeof ProteinLineageSchema>>): string {
+  const labels = nodes.map(
+    ({ scientificName, commonName, taxonId, rank }) =>
+      `${inlineText(scientificName)}${commonName ? ` (${inlineText(commonName)})` : ''} [taxon ${taxonId}${rank ? `, ${inlineText(rank)}` : ''}]`,
+  );
+  return `**Lineage:** ${labels.join(' → ')}`;
+}
 
 /** Optional GO rows in upstream order. */
 export const GoTermsSchema = z

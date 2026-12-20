@@ -1322,6 +1322,34 @@ describe('getEntry bounded section windows (through runToolContract)', () => {
     const { out } = await call({});
     expect(out.kind).toBe('outline');
     expect(out.succeeded).toBeUndefined();
+    expect(out.notice).toBe(
+      'Re-call with accessions:["P04637"] and sections:[...] to retrieve selected sections; use section_limit and section_offset for one list section.',
+    );
+  });
+
+  it.each([['P04637'], ['P04637', 'P38398']].map((accessions) => ({ accessions })))(
+    'keeps the selected fields in outline guidance for $accessions',
+    async ({ accessions }) => {
+      const { out, text } = await call({ accessions, fields: 'lineage,gene_synonym,ft_variant' });
+      expect(out.kind).toBe(accessions.length === 1 ? 'outline' : 'full');
+      expect(out.notice).toContain('Keep the same fields.');
+      expect(text).toContain(`> ${out.notice}`);
+      expect(text.split('Keep fields if set.')).toHaveLength(2);
+    },
+  );
+
+  it('keeps the gene selection when paging or correcting a past-end offset', async () => {
+    const input = { fields: 'gene_oln', sections: ['genes'], section_limit: 1 };
+    const record = { ...fullEntry, genes: ['b2231', 'JW2225'] };
+    for (const section_offset of [0, 1, 2]) {
+      const { out, text } = await call({ ...input, section_offset }, record);
+      expect(out.succeeded[0]?.genes).toEqual([['b2231'], ['JW2225'], []][section_offset]);
+      if (section_offset === 1) expect(out.notice).toBeUndefined();
+      else {
+        expect(out.notice).toContain('Keep the same fields.');
+        expect(text).toContain(`> ${out.notice}`);
+      }
+    }
   });
 
   it('returns the first window with totalCount, truncation disclosure, and nextOffset on both surfaces', async () => {
@@ -1728,7 +1756,7 @@ describe('getEntry full curated records (real service, through runToolContract)'
         '**Variants:** 3 natural variant(s)',
         '- 16 S→P [VAR_000869]: in PAH deficiency; severe; uncertain significance; dbSNP:rs62642946 (ECO:0000269|PubMed:32668217)',
         '- 63..64 TH→PN [VAR_000881]: in PAH deficiency; severe; abolishes phenylalanine binding (ECO:0000269|PubMed:8889590, ECO:0000269|PubMed:9634518)',
-        '- 39 [VAR_000871]: in PAH deficiency; severe (ECO:0000269|PubMed:23792259)',
+        '- 39 Missing (deletion) [VAR_000871]: in PAH deficiency; severe (ECO:0000269|PubMed:23792259)',
         '**PTMs:** 1',
         '- Modified residue @16: Phosphoserine; by PKA (ECO:0000269|PubMed:12185072)',
         '**Domains/regions:**',
@@ -3769,6 +3797,84 @@ describe('getEntry return fields (#34, real service, through runToolContract)', 
     expect(contentText(result)).toContain(`> ${notice}`);
   });
 
+  const windowInput = {
+    accessions: ['P13569'],
+    sections: ['variants'],
+    fields: 'ft_variant,sequence',
+    section_limit: 2,
+  };
+
+  function serveVariants() {
+    upstreamReturns({
+      ...activeRawEntry('P13569', 'CFTR_HUMAN', 1480),
+      features: Array.from({ length: 209 }, (_, i) => ({
+        type: 'Natural variant',
+        location: { start: { value: i + 1 }, end: { value: i < 3 ? 508 : i + 1 } },
+      })),
+    });
+  }
+
+  it.each([208, 209])('keeps the ignored-field warning at section_offset %i', async (offset) => {
+    serveVariants();
+    const result = await runToolContract(getEntry, { ...windowInput, section_offset: offset });
+    const out = result.structuredContent as Out;
+    const notice = required(out.notice, 'the final window notice');
+    expect(notice).toContain('Ignored fields: sequence');
+    expect(notice.includes('past the end of variants')).toBe(offset === 209);
+    expect(notice).not.toContain('for the next window');
+    expect(contentText(result)).toContain(`> ${notice}`);
+    expect(out).not.toHaveProperty('nextOffset');
+    expect(out).not.toHaveProperty('truncated');
+    expect(out.succeeded[0]?.variants).toHaveLength(209 - offset);
+  });
+
+  it('returns only next-window guidance when every field is supported', async () => {
+    serveVariants();
+    const result = await runToolContract(getEntry, { ...windowInput, fields: 'ft_variant' });
+    const out = result.structuredContent as Out;
+    expect(out).not.toHaveProperty('ignoredFields');
+    expect(out.notice).toBe(
+      '207 of 209 items in variants remain. Re-call with section_offset:2 (same section_limit) for the next window. Keep the same fields.',
+    );
+    expect(contentText(result)).toContain(`> ${out.notice}`);
+  });
+
+  it.each([
+    [
+      undefined,
+      209,
+      '207 of 209 items in variants remain. Re-call with section_offset:2 (same section_limit)',
+    ],
+    [
+      508,
+      3,
+      '1 of 3 items in variants covering residue 508 remain. Re-call with section_offset:2 (same section_limit and residue)',
+    ],
+  ] as const)(
+    'joins ignored fields and pagination with residue %s (#74)',
+    async (residue, totalCount, guidance) => {
+      serveVariants();
+      const result = await runToolContract(getEntry, {
+        ...windowInput,
+        residue,
+        section_offset: 0,
+      });
+      const out = result.structuredContent as Out;
+      expect(out).toMatchObject({
+        ignoredFields: ['sequence'],
+        totalCount,
+        truncated: true,
+        shown: 2,
+        cap: 2,
+        nextOffset: 2,
+      });
+      const notice = required(out.notice, 'the joined notice');
+      expect(notice).toContain('Ignored fields: sequence');
+      expect(notice).toContain(guidance);
+      expect(contentText(result).split(`> ${notice}`)).toHaveLength(2);
+    },
+  );
+
   it('sends the ignored-field notice on a sections re-call, on both surfaces', async () => {
     const fetchStub = upstreamReturns(p07477);
     const result = await runToolContract(getEntry, {
@@ -5075,6 +5181,107 @@ describe('getEntry evidence on feature, site, variant, and disease rows (#60, re
     const text = contentText(result);
     return { out: result.structuredContent as Out, text, lines: text.split('\n') };
   }
+
+  const variant508 = {
+    type: 'Natural variant',
+    location: { start: { value: 508 }, end: { value: 508 } },
+  };
+  const cftr = activeRawEntry('P13569', 'CFTR_HUMAN', 1480);
+
+  it('keeps substitutions and sparse variant rows distinct', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P13569'], sections: ['variants'] },
+      {
+        ...cftr,
+        features: [
+          variant508,
+          { ...variant508, alternativeSequence: { alternativeSequences: [] } },
+          {
+            ...variant508,
+            alternativeSequence: { originalSequence: 'F', alternativeSequences: ['C'] },
+          },
+        ],
+      },
+    );
+    const location = { start: 508, end: 508 };
+    expect(out.succeeded[0]?.variants).toEqual([
+      { location },
+      { location },
+      { location, original: 'F', variation: 'C' },
+    ]);
+    expect(lines.filter((l) => l.startsWith('- 508'))).toEqual(['- 508', '- 508', '- 508 F→C']);
+  });
+
+  it('marks Missing residues on both variant and mutagenesis rows (#71)', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P13569'], sections: ['variants'], residue: 508 },
+      {
+        ...cftr,
+        features: [
+          {
+            ...variant508,
+            location: { start: { value: 220 }, end: { value: 1480 } },
+            featureId: 'VAR_080302',
+            description: 'in CF',
+            alternativeSequence: {},
+            evidences: [{ evidenceCode: 'ECO:0000269', source: 'PubMed', id: '20691141' }],
+          },
+          { ...variant508, featureId: 'VAR_000171', alternativeSequence: {} },
+        ],
+      },
+    );
+    expect(out.succeeded[0]?.variants).toEqual([
+      {
+        location: { start: 220, end: 1480 },
+        deletion: true,
+        featureId: 'VAR_080302',
+        description: 'in CF',
+        evidence: ['ECO:0000269|PubMed:20691141'],
+      },
+      { location: { start: 508, end: 508 }, featureId: 'VAR_000171', deletion: true },
+    ]);
+    expect(lines).toContain(
+      '- 220..1480 Missing (deletion) [VAR_080302]: in CF (ECO:0000269|PubMed:20691141)',
+    );
+    expect(lines).toContain('- 508 Missing (deletion) [VAR_000171]');
+
+    const p53 = await call(
+      { accessions: ['P04637'], sections: ['mutagenesis'] },
+      {
+        ...activeRawEntry('P04637', 'P53_HUMAN'),
+        features: [
+          {
+            type: 'Mutagenesis',
+            location: { start: { value: 46 }, end: { value: 46 } },
+            alternativeSequence: {},
+            description: 'Alters interaction with WWOX.',
+          },
+        ],
+      },
+    );
+    expect(p53.out.succeeded[0]?.mutagenesis).toMatchObject([{ deletion: true }]);
+    expect(p53.lines).toContain('- 46 Missing (deletion): Alters interaction with WWOX.');
+  });
+
+  it('labels either side of a partial substitution without inferring a deletion', async () => {
+    const { out, lines } = await call(
+      { accessions: ['P13569'], sections: ['variants'] },
+      {
+        ...cftr,
+        features: [
+          { ...variant508, alternativeSequence: { originalSequence: 'F' } },
+          { ...variant508, alternativeSequence: { alternativeSequences: ['C', 'A'] } },
+        ],
+      },
+    );
+    const location = { start: 508, end: 508 };
+    expect(out.succeeded[0]?.variants).toEqual([
+      { location, original: 'F' },
+      { location, variation: 'C,A' },
+    ]);
+    expect(lines).toContain('- 508 original: F');
+    expect(lines).toContain('- 508 variation: C,A');
+  });
 
   const pubmed = (...ids: string[]) => ids.map((id) => `ECO:0000269|PubMed:${id}`);
   /** The trailing parenthetical a row's evidence closes its line with. */

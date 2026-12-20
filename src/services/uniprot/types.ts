@@ -334,12 +334,21 @@ export function orConditionCount(clause: string): number {
  */
 export const JOB_ID_REGEX = /^[A-Za-z0-9_-]+$/;
 
+/** An ancestor in UniProt order. Protein records can omit its rank. */
+export type LineageNode = {
+  taxonId: number;
+  scientificName: string;
+  commonName?: string;
+  rank?: string;
+};
+
 /** Organism block shared across hits, entries, and proteomes. */
 export type Organism = {
   scientificName: string;
   commonName?: string;
   taxonId: number;
   mnemonic?: string;
+  lineage?: LineageNode[];
 };
 
 /**
@@ -556,6 +565,8 @@ export type Variant = {
   location: FeatureLocation;
   original?: string;
   variation?: string;
+  /** UniProt marks this span as Missing. */
+  deletion?: true;
   featureId?: string;
   /** The variant's or experiment's own evidence, as on `EvidencedText`. */
   evidence?: string[];
@@ -799,7 +810,7 @@ export type Taxon = {
   mnemonic?: string;
   rank: string;
   parent?: { taxonId: number; scientificName: string };
-  lineage: { taxonId: number; scientificName: string; commonName?: string; rank: string }[];
+  lineage: (LineageNode & { rank: string })[];
   otherNames?: string[];
   mergedFrom?: number;
 };

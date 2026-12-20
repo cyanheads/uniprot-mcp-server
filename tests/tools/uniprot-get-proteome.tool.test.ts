@@ -356,6 +356,83 @@ describe('getProteome sequence flags (real service)', () => {
 });
 
 describe('getProteome', () => {
+  it('preserves a padded filter in the query, echo and cursor binding', async () => {
+    getProteomeMock.mockResolvedValue(humanProteome);
+    const fetchStub = routeUpstream((url) => {
+      if (url.pathname !== '/uniprotkb/search') return;
+      const response = upstreamResponse(200, { results: [RAW_ENTRIES.p53] });
+      response.headers.set('x-total-results', '2');
+      if (!url.searchParams.has('cursor')) {
+        response.headers.set(
+          'link',
+          '<https://rest.uniprot.org/uniprotkb/search?cursor=next>; rel="next"',
+        );
+      }
+      return response;
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    getProteomeProteinsMock.mockImplementation(realService.getProteomeProteins.bind(realService));
+    const input = {
+      upid: 'UP000005640',
+      include_proteins: true,
+      query: '  reviewed:true  ',
+      size: 1,
+    };
+    const first = await runToolContract(getProteome, input);
+    const cursor = (first.structuredContent as { cursor: string }).cursor;
+    expect(first.structuredContent).toMatchObject({ query: '  reviewed:true  ' });
+    expect(contentText(first)).toContain(cursor);
+    const next = await runToolContract(getProteome, { ...input, cursor });
+    expect(next.isError).toBeFalsy();
+    const changed = await runToolContract(getProteome, {
+      ...input,
+      query: 'reviewed:true',
+      cursor,
+    });
+    expect(errorEnvelope(changed).data).toMatchObject({ reason: 'invalid_cursor' });
+    expect(contentText(changed)).toContain('invalid_cursor');
+    expect(
+      requestedUrls(fetchStub).map(({ searchParams }) => [
+        searchParams.get('query'),
+        searchParams.get('cursor'),
+      ]),
+    ).toEqual([
+      ['proteome:UP000005640 AND (  reviewed:true  )', null],
+      ['proteome:UP000005640 AND (  reviewed:true  )', 'next'],
+    ]);
+  });
+
+  it.each([undefined, '', '   ', '\t\n '])(
+    'treats %j as absent for a listing and its continuation',
+    async (query) => {
+      getProteomeMock.mockResolvedValue(humanProteome);
+      const fetchStub = routeUpstream((url) => {
+        if (url.pathname !== '/uniprotkb/search') return;
+        const response = upstreamResponse(200, { results: [] });
+        response.headers.set('x-total-results', '0');
+        return response;
+      });
+      vi.stubGlobal('fetch', fetchStub);
+      getProteomeProteinsMock.mockImplementation(realService.getProteomeProteins.bind(realService));
+      const input = { upid: 'UP000005640', include_proteins: true, query };
+      const cursor = queryCursor.encode('next', 'uniprot_get_proteome', 'proteome:UP000005640');
+      for (const args of [input, { ...input, cursor }]) {
+        const result = await runToolContract(getProteome, args);
+        expect(result.structuredContent).toMatchObject({
+          proteins: [],
+          notice: 'No proteins matched this proteome page.',
+        });
+        expect(result.structuredContent).not.toHaveProperty('query');
+        expect(contentText(result)).toContain('No proteins matched this proteome page.');
+        expect(contentText(result)).not.toContain('Query:');
+      }
+      expect(requestedUrls(fetchStub).map((url) => url.searchParams.get('query'))).toEqual([
+        'proteome:UP000005640',
+        'proteome:UP000005640',
+      ]);
+    },
+  );
+
   it('echoes an empty protein filter and no-match notice on both surfaces', async () => {
     getProteomeMock.mockResolvedValue(humanProteome);
     getProteomeProteinsMock.mockResolvedValue({ proteins: [], totalResults: 0 });
@@ -419,6 +496,7 @@ describe('getProteome', () => {
     const second = await runToolContract(getProteome, {
       taxon_id: 9606,
       include_proteins: true,
+      query: ' \t ',
       cursor,
       size: 2,
     });
@@ -1249,17 +1327,22 @@ describe('getProteome descendant candidates (#58, real service)', () => {
    */
   const SETS = descendantProteomes;
 
-  type CandidateRow = { id: string; taxonomy: { taxonId: number; scientificName: string } };
+  type CandidateRow = {
+    id: string;
+    taxonomy: { taxonId: number; scientificName: string };
+    proteinCount: number;
+  };
 
   const identities = (rows: readonly CandidateRow[]) =>
     rows.map((row) => ({
       upid: row.id,
       taxonId: row.taxonomy.taxonId,
       scientificName: row.taxonomy.scientificName,
+      proteinCount: row.proteinCount,
     }));
 
   const listed = (row: CandidateRow) =>
-    `${row.id}: taxon ${row.taxonomy.taxonId}, ${row.taxonomy.scientificName}`;
+    `${row.id}: taxon ${row.taxonomy.taxonId}, ${row.taxonomy.scientificName}, ${row.proteinCount} proteins`;
 
   const CONTRACT_RECOVERY = 'Re-call with upid set to one of the candidates the message lists.';
 
@@ -1367,7 +1450,7 @@ describe('getProteome descendant candidates (#58, real service)', () => {
 
     const envelope = errorEnvelope(result);
     expect(envelope.message).toBe(
-      'No exact reference proteome exists for taxon 4932, but 2 descendant reference proteomes do; choose an explicit upid: UP000002311: taxon 559292, Saccharomyces cerevisiae (strain ATCC 204508 / S288c); UP000008335: taxon 285006, Saccharomyces cerevisiae (strain RM11-1a).',
+      'No exact reference proteome exists for taxon 4932, but 2 descendant reference proteomes do; choose an explicit upid: UP000002311: taxon 559292, Saccharomyces cerevisiae (strain ATCC 204508 / S288c), 6067 proteins; UP000008335: taxon 285006, Saccharomyces cerevisiae (strain RM11-1a), 5352 proteins.',
     );
     expect(envelope.data).toMatchObject({ totalCandidates: 2 });
     const text = contentText(result);
@@ -1388,6 +1471,51 @@ describe('getProteome descendant candidates (#58, real service)', () => {
     expect((envelope.data?.recovery as { hint?: string } | undefined)?.hint).toBe(narrow(2));
   });
 
+  it.each(['exact', 'descendant'])(
+    'keeps assembly details sparse for each %s match on both surfaces',
+    async (kind) => {
+      const taxonomy = { taxonId: 3702, scientificName: 'Arabidopsis thaliana' };
+      const rows = [
+        {
+          id: 'UP000006548',
+          taxonomy,
+          proteinCount: 39144,
+          genomeAssembly: { assemblyId: 'GCA_000001735.1' },
+          modified: '2026-07-07',
+        },
+        { id: 'UP001984100', taxonomy, genomeAssembly: { assemblyId: 'GCA_978657495.1' } },
+        { id: 'UP000000003', taxonomy, proteinCount: 0, modified: '2026-07-22' },
+        { id: 'UP000000004', taxonomy, proteinCount: 1 },
+      ];
+      const exact = kind === 'exact';
+      const fetchStub = exact ? upstream([], { exact: rows }) : upstream(rows);
+      const result = await runToolContract(getProteome, {
+        taxon_id: exact ? 3702 : 3701,
+        include_proteins: true,
+      });
+      const error = errorEnvelope(result);
+      expect(error.data?.candidates).toStrictEqual([
+        {
+          upid: 'UP000006548',
+          ...taxonomy,
+          proteinCount: 39144,
+          genomeAssembly: 'GCA_000001735.1',
+          modified: '2026-07-07',
+        },
+        { upid: 'UP001984100', ...taxonomy, genomeAssembly: 'GCA_978657495.1' },
+        { upid: 'UP000000003', ...taxonomy, proteinCount: 0, modified: '2026-07-22' },
+        { upid: 'UP000000004', ...taxonomy, proteinCount: 1 },
+      ]);
+      for (const text of [error.message, contentText(result)]) {
+        expect(text).toContain(
+          'UP000006548: taxon 3702, Arabidopsis thaliana, 39144 proteins, assembly GCA_000001735.1, modified 2026-07-07; UP001984100: taxon 3702, Arabidopsis thaliana, assembly GCA_978657495.1; UP000000003: taxon 3702, Arabidopsis thaliana, 0 proteins, modified 2026-07-22; UP000000004: taxon 3702, Arabidopsis thaliana, 1 protein.',
+        );
+      }
+      expect(sent(fetchStub)).toHaveLength(exact ? 1 : 2);
+      expect(getProteomeProteinsMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('lists both exact matches and stops before requesting any proteins', async () => {
     const exact = ['UP000809102', 'UP000664991'].map((id) => ({
       id,
@@ -1400,11 +1528,16 @@ describe('getProteome descendant candidates (#58, real service)', () => {
       reason: 'ambiguous_proteome',
       taxonId: 9940,
       totalCandidates: 2,
-      candidates: identities(exact),
+      candidates: [
+        { upid: 'UP000809102', taxonId: 9940, scientificName: 'Ovis aries' },
+        { upid: 'UP000664991', taxonId: 9940, scientificName: 'Ovis aries' },
+      ],
       recovery: { hint: CONTRACT_RECOVERY },
     });
     const text = contentText(result);
-    expect(text).toContain(exact.map(listed).join('; '));
+    expect(text).toContain(
+      'UP000809102: taxon 9940, Ovis aries; UP000664991: taxon 9940, Ovis aries.',
+    );
     expect(text).toContain(`Recovery: ${CONTRACT_RECOVERY}`);
     expect(text).not.toMatch(/descendant|lower rank|Narrow/);
     expect(sent(fetchStub)).toEqual(['proteomes (organism_id:9940) AND (reference:true)']);

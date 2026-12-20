@@ -52,6 +52,7 @@ import type {
   Interaction,
   Isoform,
   Keyword,
+  LineageNode,
   Location,
   MappingIdentityGap,
   MappingReadFailure,
@@ -540,11 +541,29 @@ type RawEntry = RawInactiveFields & {
     orfNames?: RawValue[];
   }[];
   organism?: { scientificName: string; commonName?: string; taxonId: number };
+  lineages?: LineageNode[];
   comments?: RawComment[];
   features?: RawFeature[];
   keywords?: { id: string; category?: string; name: string }[];
   uniProtKBCrossReferences?: RawCrossRef[];
 };
+
+/** Use the fields sent on the wire even when UniProt returns extra annotations. */
+function proteinProjection(fields: string) {
+  const names = fields.split(',');
+  const allGenes = names.includes('gene_names');
+  return {
+    primary: allGenes || names.includes('gene_primary'),
+    synonyms: allGenes || names.includes('gene_synonym'),
+    loci: allGenes || names.includes('gene_oln'),
+    orfs: allGenes || names.includes('gene_orf'),
+    lineage: names.includes('lineage'),
+    go: names.some((name) => name === 'go' || name.startsWith('go_')),
+    xrefs: names.some((name) => name.startsWith('xref_')),
+  };
+}
+
+type ProteinProjection = ReturnType<typeof proteinProjection>;
 
 /** The REST client for all four UniProt collections. */
 export class UniProtService {
@@ -673,7 +692,8 @@ export class UniProtService {
   ): Promise<SearchPage> {
     const url = new URL(`${this.baseUrl}/uniprotkb/search`);
     url.searchParams.set('query', query);
-    url.searchParams.set('fields', searchFieldsParam(opts.fields));
+    const fields = searchFieldsParam(opts.fields);
+    url.searchParams.set('fields', fields);
     url.searchParams.set('format', 'json');
     url.searchParams.set('size', String(opts.size ?? getServerConfig().defaultPageSize));
     if (opts.facets) url.searchParams.set('facets', opts.facets);
@@ -698,15 +718,13 @@ export class UniProtService {
     const totalResults = Number(
       response.headers.get('x-total-results') ?? data.results?.length ?? 0,
     );
-    const fields = opts.fields?.split(',') ?? [];
-    const includeGo = fields.some((field) => field === 'go' || field.startsWith('go_'));
-    const includeXrefs = fields.some((field) => field.startsWith('xref_'));
+    const projection = proteinProjection(fields);
     const results: ProteinHit[] = [];
     const inactive: InactiveEntry[] = [];
     for (const raw of data.results ?? []) {
       const stub = parseInactive(raw);
       if (stub) inactive.push(stub);
-      else results.push(this.normalizeHit(raw, includeGo, includeXrefs));
+      else results.push(this.normalizeHit(raw, projection));
     }
     const facets = data.facets?.length ? data.facets.map(normalizeFacet) : undefined;
     const cursor = this.parseNextCursor(response);
@@ -739,7 +757,8 @@ export class UniProtService {
   ): Promise<{ entries: Entry[]; inactive: InactiveEntry[] }> {
     const url = new URL(`${this.baseUrl}/uniprotkb/search`);
     url.searchParams.set('query', `accession:(${accessions.join(' OR ')})`);
-    url.searchParams.set('fields', entryFieldsParam(fields));
+    const sent = entryFieldsParam(fields);
+    url.searchParams.set('fields', sent);
     url.searchParams.set('format', 'json');
     url.searchParams.set('size', String(accessions.length));
 
@@ -748,12 +767,13 @@ export class UniProtService {
       'uniprot.getEntries',
       ctx,
     );
+    const projection = proteinProjection(sent);
     const entries: Entry[] = [];
     const inactive: InactiveEntry[] = [];
     for (const raw of data.results ?? []) {
       const stub = parseInactive(raw);
       if (stub) inactive.push(stub);
-      else entries.push(this.normalizeEntry(raw));
+      else entries.push(this.normalizeEntry(raw, projection));
     }
     return { entries, inactive };
   }
@@ -1614,23 +1634,33 @@ export class UniProtService {
   // Normalizers
   // ---------------------------------------------------------------------------
 
-  private normalizeOrganism(raw: RawEntry['organism']): Organism {
+  private normalizeOrganism(entry: RawEntry, projection: ProteinProjection): Organism {
+    const raw = entry.organism;
+    // Top-level lineages includes hidden ancestors. organism.lineage has only visible names.
+    const ancestors = projection.lineage ? entry.lineages : undefined;
+    const lineage = ancestors?.map(({ taxonId, scientificName, commonName, rank }) => ({
+      taxonId,
+      scientificName,
+      ...(commonName ? { commonName } : {}),
+      ...(rank ? { rank } : {}),
+    }));
     return {
       scientificName: raw?.scientificName ?? 'unknown',
       ...(raw?.commonName ? { commonName: raw.commonName } : {}),
       taxonId: raw?.taxonId ?? 0,
+      ...(lineage?.length ? { lineage } : {}),
     };
   }
 
-  /** Every name of every gene, in UniProt's order: name, synonyms, ordered-locus names, ORF names. */
-  private geneNames(raw: RawEntry): string[] {
+  /** Selected categories in UniProt order within each gene, regardless of selector order. */
+  private geneNames(raw: RawEntry, projection: ProteinProjection): string[] {
     const names: string[] = [];
     for (const g of raw.genes ?? []) {
       for (const n of [
-        g.geneName,
-        ...(g.synonyms ?? []),
-        ...(g.orderedLocusNames ?? []),
-        ...(g.orfNames ?? []),
+        projection.primary ? g.geneName : undefined,
+        ...(projection.synonyms ? (g.synonyms ?? []) : []),
+        ...(projection.loci ? (g.orderedLocusNames ?? []) : []),
+        ...(projection.orfs ? (g.orfNames ?? []) : []),
       ])
         if (n?.value) names.push(n.value);
     }
@@ -1670,26 +1700,26 @@ export class UniProtService {
     };
   }
 
-  private normalizeHit(raw: RawEntry, includeGo: boolean, includeXrefs: boolean): ProteinHit {
+  private normalizeHit(raw: RawEntry, projection: ProteinProjection): ProteinHit {
     const proteinName = this.proteinName(raw);
     return {
       accession: raw.primaryAccession,
       entryName: raw.uniProtkbId,
       ...(proteinName ? { proteinName } : {}),
-      geneNames: this.geneNames(raw),
-      organism: this.normalizeOrganism(raw.organism),
+      geneNames: this.geneNames(raw, projection),
+      organism: this.normalizeOrganism(raw, projection),
       length: raw.sequence?.length ?? 0,
       ...this.sequenceFlags(raw),
       reviewed: raw.entryType === 'UniProtKB reviewed (Swiss-Prot)',
       annotationScore: raw.annotationScore ?? 0,
       proteinExistence: raw.proteinExistence ?? 'unknown',
       ...this.firstFunctionSnippet(raw),
-      ...(includeGo ? goAnnotations(raw) : {}),
-      ...(includeXrefs ? crossReferences(raw) : {}),
+      ...(projection.go ? goAnnotations(raw) : {}),
+      ...(projection.xrefs ? crossReferences(raw) : {}),
     };
   }
 
-  private normalizeEntry(raw: RawEntry): Entry {
+  private normalizeEntry(raw: RawEntry, projection: ProteinProjection): Entry {
     const comments = raw.comments ?? [];
     const features = raw.features ?? [];
     const proteinName = this.proteinName(raw);
@@ -1873,8 +1903,8 @@ export class UniProtService {
       entryName: raw.uniProtkbId,
       ...(proteinName ? { proteinName } : {}),
       ...(alternativeNames.length ? { alternativeNames } : {}),
-      genes: this.geneNames(raw),
-      organism: { ...this.normalizeOrganism(raw.organism), ...(mnemonic ? { mnemonic } : {}) },
+      genes: this.geneNames(raw, projection),
+      organism: { ...this.normalizeOrganism(raw, projection), ...(mnemonic ? { mnemonic } : {}) },
       length: raw.sequence?.length ?? 0,
       ...this.sequenceFlags(raw),
       reviewed: raw.entryType === 'UniProtKB reviewed (Swiss-Prot)',
@@ -1954,7 +1984,7 @@ type RawTaxon = {
   rank?: string;
   parent?: { taxonId: number; scientificName: string };
   otherNames?: string[];
-  lineage?: { taxonId: number; scientificName: string; commonName?: string; rank?: string }[];
+  lineage?: LineageNode[];
 };
 
 /**
@@ -2001,13 +2031,26 @@ function ambiguousProteome(
   field: 'organism_id' | 'taxonomy_id',
 ): McpError {
   const candidates = rows.map((row) => {
-    const { upid, organism } = normalizeProteome(row);
-    return { upid, taxonId: organism.taxonId, scientificName: organism.scientificName };
+    const { upid, organism, genomeAssembly, modified } = normalizeProteome(row);
+    return {
+      upid,
+      taxonId: organism.taxonId,
+      scientificName: organism.scientificName,
+      // The full proteome defaults a missing count to zero. Keep candidates sparse.
+      ...(row.proteinCount != null ? { proteinCount: row.proteinCount } : {}),
+      ...(genomeAssembly ? { genomeAssembly } : {}),
+      ...(modified ? { modified } : {}),
+    };
   });
   const list = candidates
-    .map(
-      (candidate) => `${candidate.upid}: taxon ${candidate.taxonId}, ${candidate.scientificName}`,
-    )
+    .map(({ upid, taxonId, scientificName, proteinCount, genomeAssembly, modified }) => {
+      const details = [`${upid}: taxon ${taxonId}, ${scientificName}`];
+      if (proteinCount !== undefined)
+        details.push(`${proteinCount} protein${proteinCount === 1 ? '' : 's'}`);
+      if (genomeAssembly) details.push(`assembly ${genomeAssembly}`);
+      if (modified) details.push(`modified ${modified}`);
+      return details.join(', ');
+    })
     .join('; ');
   const count = total ?? `at least ${candidates.length + 1}`;
   const lead =
@@ -2528,14 +2571,18 @@ function normalizeSite(raw: RawFeature): Site {
 }
 
 function normalizeVariant(raw: RawFeature): Variant {
-  const original = raw.alternativeSequence?.originalSequence;
+  const change = raw.alternativeSequence;
+  const original = change?.originalSequence;
+  // UniProt encodes the flat-file “Missing” marker as {}, distinct from an absent change.
+  const deletion = change && Object.keys(change).length === 0;
   // A mutagenesis can test several substitutions at one position (UniProt "L->A,P"); keep them all.
-  const variation = raw.alternativeSequence?.alternativeSequences?.join(',');
+  const variation = change?.alternativeSequences?.join(',');
   return {
     ...(raw.description ? { description: raw.description } : {}),
     location: normalizeLocation(raw.location),
     ...(original ? { original } : {}),
     ...(variation ? { variation } : {}),
+    ...(deletion ? { deletion } : {}),
     ...(raw.featureId ? { featureId: raw.featureId } : {}),
     ...evidenceOf(raw.evidences),
   };

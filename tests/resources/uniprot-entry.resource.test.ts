@@ -676,6 +676,27 @@ describe('entryResource entry audit (#57, real service over captured rows)', () 
     return { result, fields };
   }
 
+  it('preserves Missing on an inline variant without requesting mutagenesis (#71)', async () => {
+    const { result, fields } = await read(
+      {
+        ...activeRawEntry('P13569', 'CFTR_HUMAN', 1480),
+        features: [
+          {
+            type: 'Natural variant',
+            location: { start: { value: 508 }, end: { value: 508 } },
+            featureId: 'VAR_000171',
+            alternativeSequence: {},
+          },
+        ],
+      },
+      'P13569',
+    );
+    expect(fields).not.toContain('ft_mutagen');
+    expect(result.variants).toEqual([
+      { featureId: 'VAR_000171', location: { start: 508, end: 508 }, deletion: true },
+    ]);
+  });
+
   it('requests the audit fields and returns a small entry’s audit in its record', async () => {
     const { result, fields } = await read(row('P01308'), 'P01308');
 

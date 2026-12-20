@@ -14,7 +14,7 @@ import { JsonRpcErrorCode, McpError } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { activeServerConfig } from '@/config/server-config.js';
 import { clampPageSize, countInput, PAGE_SIZE_CAP } from '@/mcp-server/tools/input-limits.js';
-import { renderGo, renderXrefs } from '@/mcp-server/tools/protein-annotations.js';
+import { renderGo, renderLineage, renderXrefs } from '@/mcp-server/tools/protein-annotations.js';
 import {
   inactiveDescription,
   lengthLabel,
@@ -44,10 +44,19 @@ import {
 } from '@/services/uniprot/types.js';
 import { getUniProtService, isCursorRejection } from '@/services/uniprot/uniprot-service.js';
 
-const LUCENE_PUNCTUATION = /[+\-!(){}[\]^"~*?:\\/&|]/g;
+const LUCENE_PUNCTUATION = /[+\-!(){}[\]^"~:\\/&|]/g;
 const LUCENE_BOOLEAN_WORD = /(?<![\p{L}\p{N}_])(?:AND|OR|NOT)(?![\p{L}\p{N}_])/gu;
 /** An organism_id: clause in a structured query; UniProt reads field names in any case. */
 const EXACT_NODE_CLAUSE = /\borganism_id:/i;
+
+/** UniProt expands even backslash-escaped wildcards outside a quoted term. */
+function plainTextClause(text: string): string {
+  return text.replace(/\S+/gu, (term) =>
+    /[*?]/.test(term)
+      ? `"${term.replace(/["\\]/g, '\\$&')}"`
+      : term.replace(LUCENE_PUNCTUATION, '\\$&').replace(LUCENE_BOOLEAN_WORD, '"$&"'),
+  );
+}
 
 const InactiveHitSchema = z
   .object({
@@ -85,7 +94,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
       .string()
       .optional()
       .describe(
-        'Plain-language search across protein names, gene names, and function, e.g. "kinase apoptosis". Punctuation and uppercase AND/OR/NOT are searched as text, with UniProt tokenization; use query for operators and field syntax. Provide this OR query, not both.',
+        'Plain-language search across protein names, gene names, and function, e.g. "kinase apoptosis". UniProt tokenizes punctuation and uppercase AND/OR/NOT as text. * and ? do not expand here and cannot be the only terms. Use query for wildcards, operators and field syntax. Provide this OR query, not both.',
       ),
     query: z
       .string()
@@ -206,7 +215,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
     {
       reason: 'invalid_query',
       code: JsonRpcErrorCode.InvalidParams,
-      when: 'The query has unbalanced parentheses (rejected before any request), or UniProtKB rejected the query, text_search, fields, or facets value — the message names the rejected value.',
+      when: 'The query has unbalanced parentheses or text_search contains only wildcards and whitespace (rejected before any request), or UniProtKB rejected the query, text_search, fields, or facets value — the message names the rejected value.',
       recovery:
         'Fix the field name, facet, or syntax named in the message — balance parentheses and quotes, use UniProtKB query and return field names — then retry.',
     },
@@ -229,9 +238,14 @@ export const searchProteins = tool('uniprot_search_proteins', {
       throw ctx.fail('conflicting_query');
     }
 
-    const clause =
-      luceneQuery ||
-      textSearch.replace(LUCENE_PUNCTUATION, '\\$&').replace(LUCENE_BOOLEAN_WORD, '"$&"');
+    if (textSearch && !/[^\s*?]/u.test(textSearch)) {
+      throw ctx.fail('invalid_query', 'text_search contains only wildcards and whitespace.', {
+        recovery: {
+          hint: 'Include a search term in text_search or use query for wildcard syntax.',
+        },
+      });
+    }
+    const clause = luceneQuery || plainTextClause(textSearch);
     const unbalanced = luceneQuery && unbalancedParenthesis(luceneQuery);
     if (unbalanced) {
       throw ctx.fail('invalid_query', `Unbalanced parentheses in query: ${unbalanced}.`);
@@ -363,6 +377,7 @@ export const searchProteins = tool('uniprot_search_proteins', {
       lines.push(
         `**Organism:** ${esc(hit.organism.scientificName)}${hit.organism.commonName ? ` (${esc(hit.organism.commonName)})` : ''} [taxon ${hit.organism.taxonId}]`,
       );
+      if (hit.organism.lineage) lines.push(renderLineage(hit.organism.lineage));
       if (hit.geneNames.length) lines.push(`**Genes:** ${esc(hit.geneNames.join(', '))}`);
       // A molecule comes only with a snippet; it leads the text, as on uniprot_get_entry function rows.
       if (hit.functionSnippet)

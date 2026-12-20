@@ -7,6 +7,7 @@ import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { createMockContext, runToolContract } from '@cyanheads/mcp-ts-core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as settings from '@/config/server-config.js';
+import { getEntry } from '@/mcp-server/tools/definitions/uniprot-get-entry.tool.js';
 import { getProteome } from '@/mcp-server/tools/definitions/uniprot-get-proteome.tool.js';
 import { searchProteins } from '@/mcp-server/tools/definitions/uniprot-search-proteins.tool.js';
 import { getUniProtService, initUniProtService } from '@/services/uniprot/uniprot-service.js';
@@ -64,9 +65,44 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('keeps entry mnemonic and audit with projected genes and ancestors', async () => {
+  const stub = upstream(() =>
+    upstreamResponse(200, {
+      results: [
+        {
+          ...p53,
+          entryAudit: { entryVersion: 7 },
+          genes: [{ geneName: { value: 'TP53' }, synonyms: [{ value: 'P53' }] }],
+          lineages: [{ taxonId: 2759, scientificName: 'Eukaryota', rank: 'domain', hidden: false }],
+        },
+      ],
+    }),
+  );
+  const result = await runToolContract(getEntry, {
+    accessions: ['P04637'],
+    fields: 'LINEAGE,gene_synonym,unknown_field',
+  });
+  expect(result.structuredContent).toMatchObject({
+    succeeded: [
+      {
+        genes: ['P53'],
+        organism: {
+          mnemonic: 'HUMAN',
+          lineage: [{ taxonId: 2759, scientificName: 'Eukaryota', rank: 'domain' }],
+        },
+        entryAudit: { entryVersion: 7 },
+      },
+    ],
+    ignoredFields: ['unknown_field'],
+  });
+  expect(contentText(result)).toContain('**Genes:** P53');
+  expect(contentText(result)).toContain('**Lineage:** Eukaryota [taxon 2759, domain]');
+  expect(stub).toHaveBeenCalledTimes(1);
+});
+
 it('ignores fields entirely on metadata-only calls', async () => {
   const stub = upstream(() => upstreamResponse(200, { results: [] }));
-  const result = await runToolContract(getProteome, { upid, fields: 'xref_go,go' });
+  const result = await runToolContract(getProteome, { upid, fields: 'xref_go,go,lineage' });
   expect(result.structuredContent).toMatchObject({ proteome: { upid } });
   expect(JSON.stringify(result)).not.toMatch(/ignoredFields|Ignored fields/);
   expect(stub).toHaveBeenCalledTimes(1);
@@ -263,6 +299,55 @@ describe.each(['results', 'proteins'] as const)('%s page', (key) => {
     expect(result.structuredContent).toMatchObject({ [key]: [{ accession: 'P04637' }] });
     expect(JSON.stringify(result)).not.toMatch(/goTerms|xrefs|Ignored fields|Cross-references/);
     expect(stub).toHaveBeenCalledTimes(key === 'results' ? 1 : 2);
+  });
+
+  it('selects gene categories in gene order even when UniProt returns extra names', async () => {
+    const genes = [
+      {
+        geneName: { value: 'gyrA' },
+        synonyms: [{ value: 'hisW' }],
+        orderedLocusNames: [{ value: 'b2231' }, { value: 'JW2225' }],
+      },
+      { geneName: { value: 'nextGene' } },
+    ];
+    const stub = upstream(() => upstreamResponse(200, { results: [{ ...p53, genes }] }));
+    const result = await call({ query, fields: 'gene_oln,GENE_PRIMARY' });
+    expect(requestedUrls(stub).at(-1)?.searchParams.get('fields')).toBe(
+      `${identity.replace(',gene_names', '')},gene_oln,gene_primary`,
+    );
+    expect(result.structuredContent).toMatchObject({
+      [key]: [{ geneNames: ['gyrA', 'b2231', 'JW2225', 'nextGene'] }],
+    });
+    expect(contentText(result)).toContain('gyrA, b2231, JW2225, nextGene');
+    expect(contentText(result)).not.toContain('hisW');
+  });
+
+  it('keeps hidden ancestors and sparse ranks only on request', async () => {
+    const lineage = [
+      { taxonId: 131567, scientificName: 'cellular organisms', rank: 'no rank' },
+      { taxonId: 2759, scientificName: 'Eukaryota', commonName: 'eukaryotes', rank: 'domain' },
+      { taxonId: 9605, scientificName: 'Homo' },
+    ];
+    const row = {
+      ...p53,
+      lineages: lineage.map((node, i) => ({ ...node, hidden: i === 0 })),
+      organism: { ...p53.organism, lineage: ['Eukaryota', 'Homo'] },
+    };
+    const stub = upstream(() =>
+      upstreamResponse(200, { results: [row, activeRawEntry('P00533', 'EGFR_HUMAN')] }),
+    );
+    const result = await call({ query, fields: 'LiNeAge,unknown_field' });
+    expect(requestedUrls(stub).at(-1)?.searchParams.get('fields')).toBe(`${identity},lineage`);
+    expect(result.structuredContent).toMatchObject({ ignoredFields: ['unknown_field'] });
+    expect(result.structuredContent).toHaveProperty([key, '0', 'organism', 'lineage'], lineage);
+    expect(result.structuredContent).not.toHaveProperty([key, '1', 'organism', 'lineage']);
+    expect(contentText(result)).toContain(
+      '**Lineage:** cellular organisms [taxon 131567, no rank] → Eukaryota (eukaryotes) [taxon 2759, domain] → Homo [taxon 9605]',
+    );
+    expect(stub).toHaveBeenCalledTimes(key === 'results' ? 1 : 2);
+    const defaults = await call({ query });
+    expect(defaults.structuredContent).not.toHaveProperty([key, '0', 'organism', 'lineage']);
+    expect(contentText(defaults)).not.toContain('**Lineage:**');
   });
 
   it('keeps all requested annotations together with a cap and ignored-field notice', async () => {

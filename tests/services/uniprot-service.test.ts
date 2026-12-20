@@ -1894,6 +1894,7 @@ describe('UniProtService — full entry normalization', () => {
           {
             description: 'in PAH deficiency; severe',
             location: { start: 39, end: 39 },
+            deletion: true,
             featureId: 'VAR_000871',
             evidence: ['ECO:0000269|PubMed:23792259'],
           },
@@ -3506,6 +3507,27 @@ describe('UniProtService — return fields the normalizers read (#34)', () => {
     expect(page.results[0]?.geneNames).toEqual(['rpsD', 'ramA', 'b3296', 'JW3258']);
   });
 
+  it.each([
+    ['gene_primary', ['VPS35']],
+    ['gene_synonym', ['VPT7']],
+    ['gene_oln', ['YJL154C']],
+    ['gene_orf', ['J0580']],
+    ['gene_orf,gene_synonym', ['VPT7', 'J0580']],
+    ['gene_primary,gene_names', ['VPS35', 'VPT7', 'YJL154C', 'J0580']],
+  ] as const)('projects %s from a full record on both routes', async (fields, expected) => {
+    fetchWithTimeoutMock.mockImplementation(async () =>
+      jsonResponse({ results: [sectionRows.P34110, ecoliRpsD] }),
+    );
+    const { entries } = await service.getEntries(['P34110', 'P0A7V8'], fields, ctx());
+    const { results } = await service.search('gene:VPS35 OR gene:rpsD', { fields }, ctx());
+    expect(entries[0]?.genes).toEqual(expected);
+    expect(results[0]?.geneNames).toEqual(expected);
+    if (fields === 'gene_orf') {
+      expect(entries[1]?.genes).toEqual([]);
+      expect(results[1]?.geneNames).toEqual([]);
+    }
+  });
+
   it('reads a DNA-binding region and a coiled coil as domains', async () => {
     // P35579's coiled coil as rest.uniprot.org returned it (release 2026_04, captured 2026-11-17).
     const coiledCoil = {
@@ -4955,7 +4977,11 @@ describe('UniProtService — descendant reference-proteome candidates (#58)', ()
   const SETS = descendantProteomes;
   const S288C = required(SETS['4932'].results[0], 'the S288c row');
 
-  type CandidateRow = { id: string; taxonomy: { taxonId: number; scientificName: string } };
+  type CandidateRow = {
+    id: string;
+    taxonomy: { taxonId: number; scientificName: string };
+    proteinCount: number;
+  };
 
   /** The identity `error.data.candidates` carries for each row, in UniProt's order. */
   const identities = (rows: readonly CandidateRow[]) =>
@@ -4963,11 +4989,11 @@ describe('UniProtService — descendant reference-proteome candidates (#58)', ()
       upid: row.id,
       taxonId: row.taxonomy.taxonId,
       scientificName: row.taxonomy.scientificName,
+      proteinCount: row.proteinCount,
     }));
 
-  /** The `<upid>: taxon <id>, <name>` line the message gives each candidate. */
   const listed = (row: CandidateRow) =>
-    `${row.id}: taxon ${row.taxonomy.taxonId}, ${row.taxonomy.scientificName}`;
+    `${row.id}: taxon ${row.taxonomy.taxonId}, ${row.taxonomy.scientificName}, ${row.proteinCount} proteins`;
 
   /** `n` reference proteomes on distinct taxa, for set sizes the captures do not hold. */
   const synthetic = (n: number) =>
@@ -5066,7 +5092,15 @@ describe('UniProtService — descendant reference-proteome candidates (#58)', ()
     expect(error.data).toEqual({
       reason: 'ambiguous_proteome',
       taxonId: 9606,
-      candidates: identities([RAW_HUMAN_PROTEOME]),
+      candidates: [
+        {
+          upid: 'UP000005640',
+          taxonId: 9606,
+          scientificName: 'Homo sapiens',
+          proteinCount: 147520,
+          genomeAssembly: 'GCA_000001405.29',
+        },
+      ],
     });
     expect(error.message).toContain('at least 2 exact reference proteomes');
     expect(error.message).toContain('UP000005640');

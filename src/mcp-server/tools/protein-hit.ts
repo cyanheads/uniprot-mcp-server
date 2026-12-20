@@ -3,7 +3,12 @@
  * @module mcp-server/tools/protein-hit
  */
 import { type Context, z } from '@cyanheads/mcp-ts-core';
-import { GoTermsSchema, XrefsSchema } from '@/mcp-server/tools/protein-annotations.js';
+import {
+  GeneNamesSchema,
+  GoTermsSchema,
+  ProteinLineageSchema,
+  XrefsSchema,
+} from '@/mcp-server/tools/protein-annotations.js';
 import {
   ignoredFieldsNotice,
   SEARCH_FIELD_LIST,
@@ -52,11 +57,7 @@ export const ProteinHitSchema = z
       .string()
       .optional()
       .describe('Recommended full protein name. Omitted when the entry has none.'),
-    geneNames: z
-      .array(z.string().describe('A gene name, synonym, ordered-locus name, or ORF name.'))
-      .describe(
-        'Every name of each gene for the protein in UniProt order: gene name, synonyms, ordered-locus names (e.g. "b3296", "JW3258"), and ORF names (e.g. "J0580").',
-      ),
+    geneNames: GeneNamesSchema,
     organism: z
       .object({
         scientificName: z.string().describe('Organism scientific name, e.g. "Homo sapiens".'),
@@ -65,6 +66,7 @@ export const ProteinHitSchema = z
           .optional()
           .describe('Organism common name, e.g. "Human". Omitted when none.'),
         taxonId: z.number().describe('NCBI taxonomy ID, e.g. 9606.'),
+        lineage: ProteinLineageSchema,
       })
       .describe('Source organism.'),
     length: z.number().describe('Canonical sequence length in residues.'),
