@@ -1,6 +1,6 @@
 # Query syntax and taxonomic scope
 
-Use the structured query input when the task requires field restrictions or Boolean logic. Plain text and structured query inputs are alternatives; the tool schema owns their current contracts.
+Use `query` for field restrictions, Boolean logic and wildcards. In `text_search`, UniProt tokenizes `p53*` as text. Use `query: "p53*"` for prefix matching.
 
 ## Choose the biological search set
 
@@ -21,6 +21,8 @@ Use `date_created:[2002-01-01 TO 2005-12-31]` for entries that first appeared in
 ## Keep query fields separate from returned fields
 
 The query controls which records match. The return-field projection controls which data UniProt sends for those records. These vocabularies differ: the exact-gene query uses `gene_exact`, while a primary-gene return field is `gene_primary`. Choosing a small projection does not narrow the result set.
+
+For all three tools below, select `gene_primary`, `gene_synonym`, `gene_oln` or `gene_orf` to restrict gene names. Leave out `gene_names` when narrowing because it requests all categories. Add `lineage` to group proteins by ancestor taxon ID without a lookup per organism. `organism.lineage` includes hidden nodes, so choose a rank by name instead of counting levels.
 
 Each tool returns only the fields it can render, and says so when a request names others:
 
