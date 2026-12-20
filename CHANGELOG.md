@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.5.1](changelog/0.5.x/0.5.1.md) — 2026-12-19
+
+Select gene names and taxonomic lineage on protein records and compare assemblies when several proteomes match.
+
 ## [0.5.0](changelog/0.5.x/0.5.0.md) — 2026-12-13 · ⚠️ Breaking
 
 Choose a UPID when several reference proteomes match a taxon. Search and proteome pages can return GO terms and database IDs directly on each hit.
