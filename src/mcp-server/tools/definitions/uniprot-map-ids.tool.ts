@@ -114,7 +114,7 @@ export const mapIds = tool('uniprot_map_ids', {
       .max(100_000)
       .optional()
       .describe(
-        'Identifiers to translate. Required only when submitting a new mapping job; omitted when resuming with a ticket or continuation.',
+        'Identifiers to translate. Surrounding whitespace is trimmed. Blank IDs are skipped and counted in the notice. Supply at least one nonblank ID for a new job. Omit ids when resuming with a ticket or continuation.',
       ),
     tax_id: z
       .number()
@@ -233,7 +233,7 @@ export const mapIds = tool('uniprot_map_ids', {
       .string()
       .optional()
       .describe(
-        'Status guidance — e.g. that the job is still running or its latest status check failed upstream, that size was above the 500-row page maximum, that no IDs mapped and what to check (a tax_id that UniProt taxonomy merged, naming the tax_id to retry with, deleted, or has no record of is named as the cause), why target identity is unavailable, or that inactive targets could not be marked on this page.',
+        'Status guidance — e.g. how many blank IDs were skipped at submission, that the job is still running or its latest status check failed upstream, that size was above the 500-row page maximum, that no IDs mapped and what to check (a tax_id that UniProt taxonomy merged, naming the tax_id to retry with, deleted, or has no record of is named as the cause), why target identity is unavailable, or that inactive targets could not be marked on this page.',
       ),
     uniprotReleases: UniProtReleasesSchema,
   },
@@ -256,9 +256,9 @@ export const mapIds = tool('uniprot_map_ids', {
     {
       reason: 'missing_inputs',
       code: JsonRpcErrorCode.ValidationError,
-      when: 'No complete submission, running-job ticket, or completed-page continuation was provided.',
+      when: 'No complete submission with a nonblank ID, running-job ticket, or completed-page continuation was provided.',
       recovery:
-        'Provide from_db, to_db, and ids; or a ticket; or a continuation. size may accompany any of them.',
+        'Provide from_db, to_db and at least one nonblank identifier in ids, or resume with a ticket or continuation. size may accompany any of them.',
     },
     {
       reason: 'conflicting_inputs',
@@ -321,6 +321,8 @@ export const mapIds = tool('uniprot_map_ids', {
     const service = getUniProtService();
     // size is the one input every mode shares; UniProt answers a size above its maximum with a 400.
     const pageSize = clampPageSize(input.size ?? DEFAULT_PAGE_SIZE, 'uniprot_map_ids', ctx);
+    // Enrichment is last-wins. Combine submission guidance with the job or page notices.
+    const notices: string[] = [];
     let result: Awaited<ReturnType<typeof service.mapIds>>;
     let mode: 'start' | 'ticket' | 'continuation';
 
@@ -364,8 +366,17 @@ export const mapIds = tool('uniprot_map_ids', {
       if (!fromDb || !toDb || !input.ids?.length) {
         throw ctx.fail('missing_inputs');
       }
+      const ids = input.ids.map((id) => id.trim()).filter(Boolean);
+      if (!ids.length) {
+        throw ctx.fail(
+          'missing_inputs',
+          'ids contains only blank values. Pass at least one nonblank identifier.',
+        );
+      }
+      const skipped = input.ids.length - ids.length;
+      if (skipped) notices.push(`Skipped ${skipped} blank ID${skipped === 1 ? '' : 's'}.`);
       try {
-        result = await service.mapIds(fromDb, toDb, input.ids, input.tax_id, pageSize.applied, ctx);
+        result = await service.mapIds(fromDb, toDb, ids, input.tax_id, pageSize.applied, ctx);
       } catch (err) {
         if (err instanceof McpError && err.data?.reason === 'unsupported_db_pair') {
           throw ctx.fail('unsupported_db_pair', `Mapping ${fromDb} → ${toDb} is not supported.`);
@@ -375,11 +386,12 @@ export const mapIds = tool('uniprot_map_ids', {
     }
 
     if (result.status === 'running') {
-      ctx.enrich.notice(
+      notices.push(
         result.statusCheckFailed
           ? `The latest status check of this mapping job failed upstream, so it is reported as running and may have finished since. Re-call with ticket "${result.ticket}" to keep polling it.`
           : `Mapping job still running after the inline budget. Re-call with ticket "${result.ticket}" to keep polling it.`,
       );
+      ctx.enrich.notice(notices.join(' '));
       ctx.log.info('ID mapping exceeded inline budget', {
         ticket: result.ticket,
         mode,
@@ -395,8 +407,6 @@ export const mapIds = tool('uniprot_map_ids', {
       ...(result.totalMappings !== undefined ? { totalMappings: result.totalMappings } : {}),
       ...(result.failedIds.length ? { unmappedIds: result.failedIds } : {}),
     });
-    // ctx.enrich.notice is last-wins, so every notice that applies to the page goes out as one.
-    const notices: string[] = [];
     if (pageSize.notice) notices.push(pageSize.notice);
     if (result.results.length === 0) {
       notices.push(

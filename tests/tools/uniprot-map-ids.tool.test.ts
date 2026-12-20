@@ -408,6 +408,77 @@ describe('mapIds start path', () => {
   });
 });
 
+describe('mapIds submission identifiers', () => {
+  const submission = { from_db: 'Gene_Name', to_db: 'UniProtKB' } as const;
+
+  it('rejects an all-blank submission before creating a job', async () => {
+    const result = await runToolContract(mapIds, { ...submission, ids: ['', '  ', '\t\n\u00a0'] });
+    expect(mapIdsMock).not.toHaveBeenCalled();
+    expect(errorEnvelope(result)).toMatchObject({
+      code: JsonRpcErrorCode.ValidationError,
+      message: expect.stringContaining('only blank'),
+      data: { reason: 'missing_inputs', recovery: { hint: expect.stringContaining('nonblank') } },
+    });
+    expect(contentText(result)).toContain('nonblank');
+  });
+
+  it('preserves mode conflicts even when all supplied IDs are blank', async () => {
+    const result = await runToolContract(mapIds, { ticket: 'job-1', ids: [' '] });
+    expect(errorEnvelope(result).data).toMatchObject({ reason: 'conflicting_inputs' });
+    expect(resumeMappingMock).not.toHaveBeenCalled();
+  });
+
+  it('discloses skipped blanks alongside completed page guidance', async () => {
+    mapIdsMock.mockResolvedValue({
+      status: 'finished',
+      results: [],
+      failedIds: ['A B'],
+      taxon: 'none',
+    });
+    const result = await runToolContract(mapIds, {
+      ...submission,
+      ids: [' A B ', ' ', '\t', 'A B'],
+      size: 501,
+    });
+    expect(mapIdsMock.mock.calls[0]?.[2]).toEqual(['A B', 'A B']);
+    for (const fragment of ['Skipped 2 blank IDs.', 'size 501', 'no mappings']) {
+      expect(result.structuredContent).toMatchObject({ notice: expect.stringContaining(fragment) });
+      expect(contentText(result)).toContain(fragment);
+    }
+  });
+
+  it.each([true, false])(
+    'keeps ticket guidance when skipping a blank (status failure %s)',
+    async (statusCheckFailed) => {
+      mapIdsMock.mockResolvedValue({ status: 'running', ticket: 'job-1', statusCheckFailed });
+      const result = await runToolContract(mapIds, { ...submission, ids: [' TP53\t', ''] });
+      expect(mapIdsMock.mock.calls[0]?.[2]).toEqual(['TP53']);
+      for (const fragment of [
+        'Skipped 1 blank ID.',
+        statusCheckFailed ? 'failed upstream' : 'still running',
+        'job-1',
+      ]) {
+        expect(result.structuredContent).toMatchObject({
+          notice: expect.stringContaining(fragment),
+        });
+        expect(contentText(result)).toContain(fragment);
+      }
+    },
+  );
+
+  it('preserves repeats, order and internal spaces without a notice', async () => {
+    mapIdsMock.mockResolvedValue({
+      status: 'finished',
+      results: [{ from: 'TP53', to: 'P04637' }],
+      failedIds: [],
+    });
+    const result = await runToolContract(mapIds, { ...submission, ids: ['TP53', 'A B', 'TP53'] });
+    expect(result.isError).toBeFalsy();
+    expect(mapIdsMock.mock.calls[0]?.[2]).toEqual(['TP53', 'A B', 'TP53']);
+    expect(result.structuredContent).not.toHaveProperty('notice');
+  });
+});
+
 describe('mapIds size (#50)', () => {
   const finished = {
     status: 'finished',
